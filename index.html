@@ -117,6 +117,21 @@ textarea { min-height: 6rem; resize: vertical; }
 .fotogomb .ikon { font-size: 2.2rem; line-height: 1; }
 .fotogomb.van .ikon { font-size: 1.3rem; }
 
+/* a lábrajz mindig fehér papír, sötét módban is: a jelölés így mindig ugyanúgy látszik */
+.lablap { display: block; width: 100%; height: auto; border: 1px solid var(--keret); border-radius: 12px; background: #fff; }
+.jelek { fill: none; stroke: #B3261E; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.labkep { display: block; width: 100%; max-width: 42rem; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+/* a jelölés vonala; az egyetlen koppintás nagyobb pötty, hogy ne vesszen el */
+.jelek .potty { stroke-width: 16; }
+.rajzter { display: grid; gap: 1rem; }
+.rajzter > * { min-width: 0; }
+.rajzgombok { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem; }
+.rajzlap { justify-items: center; }
+.rajzlap > * { width: 100%; }
+#rajz { width: min(100%, (100svh - 13.5rem) * 920 / 520); min-width: min(100%, 20rem); touch-action: none; cursor: crosshair; border-width: 2px; }
+#ablak-belso .lablap { width: min(100%, (100dvh - 12rem) * 920 / 520); margin-inline: auto; }
+.gomb:disabled { opacity: .45; cursor: default; }
+
 .csipek { display: flex; flex-wrap: wrap; gap: .5rem; }
 .csip { min-height: 3.2rem; min-width: 5rem; padding: .4rem .9rem; border-radius: 12px; border: 2px solid var(--kek); background: var(--lap); color: var(--kek); font: 700 1rem var(--sans); cursor: pointer; }
 .csip[aria-pressed=true] { background: var(--kek); color: var(--gomb-szoveg); }
@@ -202,6 +217,9 @@ li, legend, .halk { hyphens: auto; }
     .kez .jobb > .gomb.nagy { position: sticky; bottom: .5rem; z-index: 1; box-shadow: 0 0 0 .4rem var(--hatter); }
     .papir canvas { height: clamp(9rem, 100svh - 22.5rem, 16rem); }
     .nyilatkozat ol { gap: .25rem; }
+    .rajzter { grid-template-columns: minmax(0, 1fr) 15rem; gap: .8rem; align-items: start; }
+    .rajzgombok { display: grid; }
+    .rajzgombok #kesz { order: -1; min-height: 5rem; }
     .listafej { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; }
     .listafej .gomb { order: 2; min-height: 3.8rem; }
     #talalat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -276,14 +294,36 @@ const firka = (() => {
   const v = []; for (let i = 0; i <= 60; i++) { const t = i / 60; v.push([.12 + .7 * t, .55 - .28 * Math.sin(t * 19) * (1 - t * .7)]); }
   return [v, [[.2, .8], [.5, .76], [.85, .7]]];
 })();
+/* lábrajz: négy lábkép egy lapon. A vonások a lap saját egységeiben (LAP) tárolódnak, így bármekkora képernyőn ugyanott vannak. */
+const LAP = [920, 520];
+const LABLAP = (() => {
+  const test = 'M100 425C62 425 46 392 49 350C52 300 36 252 30 204C25 166 42 142 74 130C106 118 150 102 170 120C187 136 183 176 173 216C163 256 150 300 152 350C154 394 140 425 100 425Z';
+  const ujj = [[152, 70, 25, 48, 4], [112, 64, 15, 42, 0], [84, 78, 14, 38, -5], [59, 98, 13, 33, -10], [37, 124, 12, 27, -16]];
+  const lab = (x, tukor, talp) => `<g transform="translate(${x} 52)${tukor ? ' translate(200 0) scale(-1 1)' : ''}">` +
+    ujj.map(([a, b, c, d, f]) => `<g transform="rotate(${f} ${a} ${b})"><ellipse cx="${a}" cy="${b}" rx="${c}" ry="${d}" fill="#FBEDE2" stroke="#6F7C8C" stroke-width="2.5"/>${talp
+      ? `<ellipse cx="${a}" cy="${b - d * .38}" rx="${c * .66}" ry="${d * .4}" fill="#F3D9C6"/>`
+      : `<rect x="${a - c * .56}" y="${b - d * .86}" width="${c * 1.12}" height="${d * .52}" rx="${c * .42}" fill="#fff" stroke="#6F7C8C" stroke-width="2"/>`}</g>`).join('') +
+    `<path d="${test}" fill="#FBEDE2" stroke="#6F7C8C" stroke-width="2.5"/>` +
+    (talp ? '<path d="M42 200C40 165 70 146 104 138C140 129 168 132 168 164C167 196 140 214 106 218C74 222 46 226 42 200Z" fill="#F3D9C6"/><ellipse cx="101" cy="374" rx="37" ry="39" fill="#F3D9C6"/>' : '') + '</g>';
+  const ir = (x, y, m, s) => `<text x="${x}" y="${y}" font-size="${m}" font-weight="700" text-anchor="middle" fill="#0A3D7E" font-family="system-ui, sans-serif">${s}</text>`;
+  return `<rect width="920" height="520" fill="#fff"/><path d="M460 14V506" stroke="#A7C5E3" stroke-width="2" stroke-dasharray="8 8"/>` +
+    lab(14, false, false) + lab(236, true, true) + lab(484, true, false) + lab(706, false, true) +
+    ir(230, 36, 30, 'BAL LÁB') + ir(690, 36, 30, 'JOBB LÁB') + ir(114, 508, 24, 'felülről') + ir(336, 508, 24, 'talp') + ir(584, 508, 24, 'felülről') + ir(806, 508, 24, 'talp');
+})();
+const vonas = v => `<polyline${v.length === 1 ? ' class="potty"' : ''} points="${v.map(p => p.join(',')).join(' ')}${v.length === 1 ? ` ${v[0][0] + .1},${v[0][1]}` : ''}"/>`;
+const labSvg = (r, extra = '') => `<svg class="lablap" viewBox="0 0 ${LAP.join(' ')}" ${extra}>${LABLAP}<g class="jelek">${r.map(vonas).join('')}</g></svg>`;
+const labGomb = (r, attr, felirat) => `<button type="button" class="labkep" ${attr} aria-label="${felirat}">${labSvg(r, 'aria-hidden="true"')}</button>`;
+const karika = (x, y, a, b) => Array.from({ length: 25 }, (_, i) => [Math.round(x + a * Math.cos(i / 3.9)), Math.round(y + b * Math.sin(i / 3.9))]);
+
 function alapadat() {
   const B = ['#F2C9A8', '#E9B78F', '#F6D3B8'];
-  const kez = (id, nap, perc, megj, b, kepek = true) => ({ id, datum: napja(nap), perc, megj, e: kepek ? [rajz(false, B[b])] : [], u: kepek ? [rajz(true, B[b])] : [], kesz: true });
+  const kez = (id, nap, perc, megj, b, kepek = true) => ({ id, datum: napja(nap), perc, megj, e: kepek ? [rajz(false, B[b])] : [], u: kepek ? [rajz(true, B[b])] : [], rajz: [], kesz: true });
   const ok = (nap, web, rek) => ({ datum: napja(nap), foto: true, web, rek, vonal: firka, arany: 3 });
+  const pelda = { rajz: [karika(334, 424, 44, 46), karika(601, 120, 25, 50)] };
   return {
     betu: 0, kov: 100, kep: { n: 'lista' }, ujvendeg: null,
     v: [
-      { id: 1, nev: 'Minta Mária', irsz: '3000', hely: 'Hatvan', utca: 'Minta utca 1.', email: 'maria@example.com', hozza: ok(62, true, true), kez: [kez(11, 6, 60, 'Piros lakkot kért. Hat hét múlva jönne újra.', 0), kez(12, 62, 75, '', 0)] },
+      { id: 1, nev: 'Minta Mária', irsz: '3000', hely: 'Hatvan', utca: 'Minta utca 1.', email: 'maria@example.com', hozza: ok(62, true, true), kez: [{ ...kez(11, 6, 60, 'Piros lakkot kért. Hat hét múlva jönne újra.', 0), ...pelda }, kez(12, 62, 75, '', 0)] },
       { id: 2, nev: 'Teszt Elek', irsz: '3000', hely: 'Hatvan', utca: 'Próba tér 12.', email: 'elek@example.com', hozza: ok(20, false, true), kez: [kez(21, 20, 45, 'Délután jó neki, négy óra után.', 1)] },
       { id: 3, nev: 'Példa Piroska', irsz: '3021', hely: 'Lőrinci', utca: 'Kitalált köz 5.', email: 'piroska@example.com', hozza: { ...ok(34, false, false), foto: false }, kez: [kez(31, 34, 60, '', 2, false)] },
       { id: 4, nev: 'Kitalált Kinga', irsz: '', hely: '', utca: '', email: '', hozza: null, kez: [] }
@@ -295,6 +335,7 @@ function alapadat() {
 let S;
 try { S = JSON.parse(localStorage.getItem(TAR)); } catch { S = null; }
 if (!S || !Array.isArray(S.v) || !(Date.now() - S.mentve < FRISS * 3600e3)) S = alapadat();
+S.v.forEach(v => v.kez.forEach(k => { k.rajz = k.rajz || []; }));   // a Minta 3-ban kezdett próbálkozásokban még nincs rajz
 /* igaz, ha a mentés sikerült; ha a tár megtelt, a szalag figyelmeztet */
 function ment() {
   let tele = false, ok = false;
@@ -306,27 +347,29 @@ function ment() {
 const folyik = new Set();
 const vendeg = id => S.v.find(v => v.id === id);
 const kezeles = (v, id) => v && v.kez.find(k => k.id === id);
-const ures = k => !folyik.has(k) && !k.e.length && !k.u.length && !k.perc && !k.megj.trim();
+const ures = k => !folyik.has(k) && !k.e.length && !k.u.length && !k.rajz.length && !k.perc && !k.megj.trim();
 const cim = v => [[v.irsz, v.hely].filter(Boolean).join(' '), v.utca].filter(Boolean).join(', ');
 const hianyzik = v => [!v.nev && 'név', !(v.irsz && v.hely && v.utca) && 'cím', !v.email && 'e-mail'].filter(Boolean);
 const ujabbElol = a => [...a].sort((x, y) => y.datum.localeCompare(x.datum) || y.id - x.id);
 
 /* ---------- lapozás: a tablet Vissza gombja is ezt használja ---------- */
 const ugyanaz = (a, b) => !!a && !!b && a.n === b.n && a.v === b.v && a.k === b.k;
+const KEZELESEN = ['kezeles', 'labrajz'];
 function letezik(k) {
   if (!k) return false;
   if (k.n === 'lista' || (k.n === 'adat' && !k.v)) return true;
   const v = vendeg(k.v);
-  return !!v && (k.n !== 'kezeles' || !!kezeles(v, k.k));
+  return !!v && (!KEZELESEN.includes(k.n) || !!kezeles(v, k.k));
 }
-function elhagy() {
+/* az üresen otthagyott kezelés eltűnik; a kezelés és a lábrajza között járva még nem */
+function elhagy(cel) {
   const k = S.kep;
-  if (k.n !== 'kezeles') return;
+  if (!KEZELESEN.includes(k.n) || (cel && KEZELESEN.includes(cel.n) && cel.k === k.k)) return;
   const v = vendeg(k.v), z = kezeles(v, k.k);
   if (z && !z.kesz && ures(z)) v.kez = v.kez.filter(x => x !== z);
 }
-function menj(k) { const elozo = S.kep; elhagy(); S.kep = k; history.pushState({ kep: k, elozo }, ''); mutat(); }
-function csere(k) { elhagy(); S.kep = k; history.replaceState({ kep: k, elozo: history.state && history.state.elozo }, ''); mutat(); }
+function menj(k) { const elozo = S.kep; elhagy(k); S.kep = k; history.pushState({ kep: k, elozo }, ''); mutat(); }
+function csere(k) { elhagy(k); S.kep = k; history.replaceState({ kep: k, elozo: history.state && history.state.elozo }, ''); mutat(); }
 function terj(k) { orseg = null; if (history.state && ugyanaz(history.state.elozo, k)) history.back(); else csere(k); }
 /* az őrség: ha a lapon mentetlen munka van, kilépés előtt kérdez (a lap gombjánál és a tablet Vissza gombjánál is) */
 let orseg = null;
@@ -345,7 +388,7 @@ addEventListener('popstate', e => {
     else elhagyhato().then(ok => { if (ok) history.back(); });
     return;
   }
-  elhagy();
+  elhagy(k);
   S.kep = letezik(k) ? k : { n: 'lista' };
   mutat();
 });
@@ -380,7 +423,7 @@ function mutat() {
   orseg = null;
   $('#elolrol').hidden = S.kep.n === 'alair' || S.kep.n === 'koszon';
   betuk();
-  ({ lista, vendeg: vendegLap, adat: adatLap, alair: alairLap, koszon: koszonLap, kezeles: kezelesLap })[S.kep.n]();
+  ({ lista, vendeg: vendegLap, adat: adatLap, alair: alairLap, koszon: koszonLap, kezeles: kezelesLap, labrajz: labrajzLap })[S.kep.n]();
   const most = JSON.stringify(S.kep);
   if (most !== elozoKep) { scrollTo(0, 0); if (elozoKep) { lap.focus({ preventScroll: true }); valtas = performance.now(); } elozoKep = most; }
   ment();
@@ -404,7 +447,7 @@ async function kezd(v) {
       if (ezt) k = mai;
     }
   }
-  if (!k) { k = { id: S.kov++, datum: new Date().toISOString(), perc: null, megj: '', e: [], u: [], kesz: false }; v.kez.push(k); }
+  if (!k) { k = { id: S.kov++, datum: new Date().toISOString(), perc: null, megj: '', e: [], u: [], rajz: [], kesz: false }; v.kez.push(k); }
   menj({ n: 'kezeles', v: v.id, k: k.id });
 }
 
@@ -465,6 +508,7 @@ function vendegLap() {
       <section class="lista" aria-label="Kezelések"><h2>Kezelések</h2>
         ${kesz.map(k => `<article class="kartya"><div class="sorban szet"><h3>${datum(k.datum)}</h3><span class="halk">${k.perc ? k.perc + ' perc' : 'Nincs idő megadva'}</span></div>
           ${k.e.length || k.u.length ? `<div class="parok"><div class="par"><span class="cimke">Előtte</span>${kepsor(k.e, 'Előtte', k)}</div><div class="par"><span class="cimke">Utána</span>${kepsor(k.u, 'Utána', k)}</div></div>` : '<p class="halk">Nincs kép.</p>'}
+          ${k.rajz.length ? `<div class="par"><span class="cimke">Lábrajz</span>${labGomb(k.rajz, `data-lab="${k.id}"`, 'Lábrajz – nagyban')}</div>` : ''}
           ${k.megj ? `<p class="megjegyzes">${esc(k.megj)}</p>` : ''}
           <div class="sorban"><button type="button" class="gomb kicsi" data-modosit="${k.id}" aria-label="${datum(k.datum)}, javítás">✏ Javítás</button></div></article>`).join('') || '<p class="kartya halk">Még nem volt kezelés.</p>'}
       </section>
@@ -476,6 +520,11 @@ function vendegLap() {
   $$('[data-levettem]').forEach(b => b.onclick = () => { h[b.dataset.levettem] = false; mutat(); });
   $('#masol').onclick = () => masol([v.nev, cim(v), v.email].filter(Boolean).join('\n'));
   $$('[data-modosit]').forEach(b => b.onclick = () => menj({ n: 'kezeles', v: v.id, k: +b.dataset.modosit }));
+  $$('[data-lab]').forEach(b => b.onclick = () => {
+    const k = kezeles(v, +b.dataset.lab);
+    nyisd(`<h2 id="ablak-cim">Lábrajz – ${datum(k.datum)}</h2>${labSvg(k.rajz, 'role="img" aria-label="Lábrajz a jelölésekkel"')}<button type="button" class="gomb fo" id="bezar">Bezárom</button>`, true);
+    $('#bezar').onclick = () => ablak.close();
+  });
   $$('.kep').forEach(b => b.onclick = () => osszevet(kezeles(v, +b.dataset.k)));
 }
 
@@ -551,7 +600,7 @@ function alairLap() {
     <div class="ketfele"><div class="oszlop">
     <section class="kartya nyilatkozat"><p class="jel figyelj" style="justify-self:start">TERVEZET – a végleges szöveget hozzáértő nézi át</p>
       <h2>Az adataim</h2>
-      <ol><li>A nevemet, címemet, e-mail-címemet és a kezeléseimhez írt megjegyzéseket Dorina a kezeléseim nyilvántartásához és a számlához használja.</li>
+      <ol><li>A nevemet, címemet, e-mail-címemet, a kezeléseimhez írt megjegyzéseket és a lábrajzokat Dorina a kezeléseim nyilvántartásához és a számlához használja.</li>
       <li>A nevemet, címemet és e-mail-címemet másnak csak akkor adja át, ha a számlázáshoz vagy jogszabály miatt kell.</li>
       <li>Bármikor kérhetem, hogy mutassa meg, javítsa ki vagy törölje az adataimat. Amit jogszabály miatt meg kell őrizni, például a számlát, az megmarad.</li>
       <li>A lenti válaszaimat később bármikor megváltoztathatom.</li></ol>
@@ -651,12 +700,15 @@ function kezelesLap() {
     ${k[o].length < LEGTOBB_KEP ? `<label class="fotogomb ${k[o].length ? 'van' : ''}"><span class="ikon" aria-hidden="true">📷</span><span>${k[o].length ? 'Még egy kép' : `„${nev}” kép`}</span><input type="file" accept="image/*" capture="environment" data-foto="${o}" aria-label="${nev} kép készítése"></label>` : ''}</div>`;
   lap.innerHTML = `<div class="cimsor">${visszaGomb(v.nev)}
     <h1>${k.kesz ? 'Kezelés javítása' : 'Kezelés'}</h1><p><b>${esc(v.nev)}</b> · ${datumNap(k.datum)}</p></div>
-    <div class="ketfele kez"><section class="kartya">${foto ? `<div class="parok">${oldal('e', 'Előtte')}${oldal('u', 'Utána')}</div>${k.kesz ? '' : '<p class="halk">Az „Előtte” kép után nyugodtan tedd le a tabletet. A kezelés végén itt folytatod.</p>'}` : '<p><b>✗ Ez a vendég nem kért képet.</b> Ha meggondolta magát, a kartonján a „Válasz módosítása” gombbal megváltoztathatja.</p>'}</section>
+    <div class="ketfele kez"><div class="oszlop"><section class="kartya">${foto ? `<div class="parok">${oldal('e', 'Előtte')}${oldal('u', 'Utána')}</div>${k.kesz ? '' : '<p class="halk">Az „Előtte” kép után nyugodtan tedd le a tabletet. A kezelés végén itt folytatod.</p>'}` : '<p><b>✗ Ez a vendég nem kért képet.</b> Ha meggondolta magát, a kartonján a „Válasz módosítása” gombbal megváltoztathatja.</p>'}</section>
+    <section class="kartya"><h2>Lábrajz</h2>${labGomb(k.rajz, 'data-rajzol', 'Lábrajz, jelölés')}
+      <button type="button" class="gomb" data-rajzol>${k.rajz.length ? '✏ Tovább rajzolok' : '✏ Megjelölöm a lábrajzon'}</button></section></div>
     <div class="oszlop jobb"><section class="kartya"><h2 id="perc-cim">Mennyi ideig tartott?</h2><div class="csipek" role="group" aria-labelledby="perc-cim">${PERCEK.map(p => `<button type="button" class="csip" data-perc="${p}" aria-pressed="${k.perc === p}">${p} perc</button>`).join('')}</div></section>
     <section class="kartya"><div class="mezo"><label for="megj"><span class="cimke">Egyéb megjegyzés</span></label><textarea id="megj" aria-describedby="megj-sugo" placeholder="Például: piros lakkot kért">${esc(k.megj)}</textarea><p class="halk" id="megj-sugo">Betegséget, gyógyszert ide ne írj.</p></div></section>
     <button type="button" class="gomb fo nagy" id="kesz">${k.kesz ? 'Rendben ✓' : 'Kész, befejeztem ✓'}</button>
     ${k.kesz || !ures(k) ? '<button type="button" class="gomb veszely kicsi vissza" id="torol">🗑 Ezt a kezelést törlöm</button>' : ''}</div></div>`;
   $('#vissza').onclick = () => terj({ n: 'vendeg', v: v.id });
+  $$('[data-rajzol]').forEach(b => b.onclick = () => menj({ n: 'labrajz', v: v.id, k: k.id }));
   $('#megj').oninput = e => { k.megj = e.target.value; ment(); };
   $$('[data-perc]').forEach(b => b.onclick = () => { const p = +b.dataset.perc; k.perc = k.perc === p ? null : p; $$('[data-perc]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.perc === k.perc))); ment(); });
   $$('[data-foto]').forEach(i => i.onchange = async () => {
@@ -668,7 +720,7 @@ function kezelesLap() {
     folyik.delete(k);
     if (vendeg(v.id) !== v || !v.kez.includes(k)) return;
     const itt = S.kep.n === 'kezeles' && S.kep.k === k.id;
-    if (!itt && !k.kesz && ures(k)) v.kez = v.kez.filter(x => x !== k);
+    if (!itt && S.kep.k !== k.id && !k.kesz && ures(k)) v.kez = v.kez.filter(x => x !== k);
     const mentve = ment();
     /* űrlapot és aláírást nem rajzolunk újra: elveszne, ami félig kész */
     if (itt || S.kep.n === 'vendeg' || S.kep.n === 'lista') mutat();
@@ -684,16 +736,58 @@ function kezelesLap() {
     };
   });
   if ($('#torol')) $('#torol').onclick = async () => {
-    if (!await kerdes('Kezelés törlése', 'A képek és a megjegyzés is törlődnek. Ezt nem lehet visszacsinálni.', 'Törlöm', 'Mégsem', true)) return;
+    if (!await kerdes('Kezelés törlése', 'A képek, a lábrajz és a megjegyzés is törlődnek. Ezt nem lehet visszacsinálni.', 'Törlöm', 'Mégsem', true)) return;
     v.kez = v.kez.filter(x => x !== k); terj({ n: 'vendeg', v: v.id }); uzen('✓ A kezelés törölve');
   };
   $('#kesz').onclick = async () => {
     if (folyik.has(k)) { uzen('Egy pillanat, a kép még készül…'); return; }
-    if (ures(k)) { uzen(foto ? 'Még üres: készíts képet, válassz időt, vagy írj megjegyzést.' : 'Még üres: válassz időt, vagy írj megjegyzést.'); return; }
+    if (ures(k)) { uzen(foto ? 'Még üres: készíts képet, jelölj a lábrajzon, válassz időt, vagy írj megjegyzést.' : 'Még üres: jelölj a lábrajzon, válassz időt, vagy írj megjegyzést.'); return; }
     const hi = [foto && !k.e.length && 'az „Előtte” kép', foto && !k.u.length && 'az „Utána” kép', !k.perc && 'a kezelési idő'].filter(Boolean);
     if (!k.kesz && hi.length && !await kerdes('Valami még hiányzik', `Ez maradt ki: ${hi.join(', ')}.`, 'Befejezem így', 'Visszamegyek')) return;
     k.kesz = true; terj({ n: 'vendeg', v: v.id }); uzen('✓ A kezelés a kartonban van');
   };
+}
+
+/* minden vonás azonnal mentődik: nincs külön mentés gomb, amit el lehetne felejteni */
+function labrajzLap() {
+  const v = vendeg(S.kep.v), k = kezeles(v, S.kep.k);
+  lap.innerHTML = `<div class="cimsor">${visszaGomb('Kezelés')}
+    <h1>Lábrajz</h1><p><b>${esc(v.nev)}</b> · ${datumNap(k.datum)}</p></div>
+    <div class="rajzter"><section class="kartya rajzlap"><p class="halk">Tollal vagy ujjal karikázd be, amit meg akarsz jegyezni. Magától mentődik.</p>
+      ${labSvg(k.rajz, 'id="rajz" role="img" aria-label="Lábrajz, ide rajzolhatsz"')}
+    </section>
+    <div class="rajzgombok"><button type="button" class="gomb" id="vonasvissza">↶ Utolsó vonás törlése</button><button type="button" class="gomb veszely" id="mindle">🗑 Mindet törlöm</button>
+    <button type="button" class="gomb fo nagy" id="kesz">Kész a rajz ✓</button></div></div>`;
+  const svg = $('#rajz'), jelek = $('.jelek', svg);
+  const frissit = () => { jelek.innerHTML = k.rajz.map(vonas).join(''); $('#vonasvissza').disabled = $('#mindle').disabled = !k.rajz.length; };
+  const hol = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map((x, i) => Math.round(Math.max(0, Math.min(1, x)) * LAP[i])); };
+  let mutato = null, tipus = '', toll = false, most = null;
+  const tesz = p => { const u = most.at(-1); if (!u || Math.hypot(p[0] - u[0], p[1] - u[1]) >= 2) most.push(p); };
+  const eldob = () => { mutato = most = null; frissit(); };
+  svg.onpointerdown = e => {
+    if (e.button > 0) return;
+    /* a tenyér: a toll megérkezésekor a folyamatban lévő érintés nyoma eltűnik, utána az érintés nem számít */
+    if (e.pointerType === 'pen') { if (mutato !== null && tipus === 'touch') eldob(); toll = true; }
+    if ((toll && e.pointerType === 'touch') || mutato !== null) return;
+    e.preventDefault(); mutato = e.pointerId; tipus = e.pointerType; svg.setPointerCapture(mutato); most = [hol(e)];
+    jelek.insertAdjacentHTML('beforeend', vonas(most));
+  };
+  svg.onpointermove = e => {
+    if (e.pointerId !== mutato) return;
+    const kozte = e.getCoalescedEvents?.() || [];
+    (kozte.length ? kozte : [e]).forEach(x => tesz(hol(x)));
+    if (most.length > 1) jelek.lastElementChild.removeAttribute('class');
+    if (most.length > 1) jelek.lastElementChild.setAttribute('points', most.map(p => p.join(',')).join(' '));
+  };
+  svg.onpointerup = e => { if (e.pointerId !== mutato) return; k.rajz.push(most); eldob(); ment(); };
+  svg.onpointercancel = e => { if (e.pointerId === mutato) eldob(); };
+  $('#vonasvissza').onclick = () => { k.rajz.pop(); frissit(); ment(); };
+  $('#mindle').onclick = async () => {
+    if (!await kerdes('Törlöd az összes jelölést?', 'A lábrajz újra üres lesz. Ezt nem lehet visszacsinálni.', 'Törlöm', 'Mégsem', true)) return;
+    k.rajz = []; frissit(); ment();
+  };
+  $('#vissza').onclick = $('#kesz').onclick = () => terj({ n: 'kezeles', v: v.id, k: k.id });
+  frissit();
 }
 
 /* kicsinyítés; közben a kép helyadatai (EXIF) is eltűnnek */
@@ -719,7 +813,7 @@ $('#elolrol').onclick = async () => {
   const b = S.betu; S = alapadat(); S.betu = b; elozoKep = ''; csere({ n: 'lista' }); uzen('✓ Kezdődhet elölről');
 };
 /* a készülék pontos mérete: ebből tudjuk, mekkora helyre kell tervezni */
-function meret() { $('#meret').textContent = `Minta 3 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
+function meret() { $('#meret').textContent = `Minta 4 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
 addEventListener('resize', meret);
 meret();
 if (!letezik(S.kep)) S.kep = { n: 'lista' };
