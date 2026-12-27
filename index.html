@@ -122,6 +122,7 @@ textarea { min-height: 6rem; resize: vertical; }
 .csip[aria-pressed=true] { background: var(--kek); color: var(--gomb-szoveg); }
 .csip[aria-pressed=true]::before { content: "✓ "; }
 
+.nyilatkozat h2 { font-size: 1.15rem; }
 .nyilatkozat ol { margin: 0; padding-left: 1.4rem; display: grid; gap: .5rem; }
 .valasz { border: 0; margin: 0; padding: 0; display: grid; gap: .5rem; min-width: 0; }
 .valasz legend { padding: 0; margin-bottom: .5rem; font-weight: 700; }
@@ -278,13 +279,13 @@ const firka = (() => {
 function alapadat() {
   const B = ['#F2C9A8', '#E9B78F', '#F6D3B8'];
   const kez = (id, nap, perc, megj, b, kepek = true) => ({ id, datum: napja(nap), perc, megj, e: kepek ? [rajz(false, B[b])] : [], u: kepek ? [rajz(true, B[b])] : [], kesz: true });
-  const ok = (nap, web) => ({ datum: napja(nap), foto: true, web, vonal: firka, arany: 3 });
+  const ok = (nap, web, rek) => ({ datum: napja(nap), foto: true, web, rek, vonal: firka, arany: 3 });
   return {
     betu: 0, kov: 100, kep: { n: 'lista' }, ujvendeg: null,
     v: [
-      { id: 1, nev: 'Minta Mária', irsz: '3000', hely: 'Hatvan', utca: 'Minta utca 1.', email: 'maria@example.com', hozza: ok(62, true), kez: [kez(11, 6, 60, 'Piros lakkot kért. Hat hét múlva jönne újra.', 0), kez(12, 62, 75, '', 0)] },
-      { id: 2, nev: 'Teszt Elek', irsz: '3000', hely: 'Hatvan', utca: 'Próba tér 12.', email: 'elek@example.com', hozza: ok(20, false), kez: [kez(21, 20, 45, 'Délután jó neki, négy óra után.', 1)] },
-      { id: 3, nev: 'Példa Piroska', irsz: '3021', hely: 'Lőrinci', utca: 'Kitalált köz 5.', email: 'piroska@example.com', hozza: { ...ok(34, false), foto: false }, kez: [kez(31, 34, 60, '', 2, false)] },
+      { id: 1, nev: 'Minta Mária', irsz: '3000', hely: 'Hatvan', utca: 'Minta utca 1.', email: 'maria@example.com', hozza: ok(62, true, true), kez: [kez(11, 6, 60, 'Piros lakkot kért. Hat hét múlva jönne újra.', 0), kez(12, 62, 75, '', 0)] },
+      { id: 2, nev: 'Teszt Elek', irsz: '3000', hely: 'Hatvan', utca: 'Próba tér 12.', email: 'elek@example.com', hozza: ok(20, false, true), kez: [kez(21, 20, 45, 'Délután jó neki, négy óra után.', 1)] },
+      { id: 3, nev: 'Példa Piroska', irsz: '3021', hely: 'Lőrinci', utca: 'Kitalált köz 5.', email: 'piroska@example.com', hozza: { ...ok(34, false, false), foto: false }, kez: [kez(31, 34, 60, '', 2, false)] },
       { id: 4, nev: 'Kitalált Kinga', irsz: '', hely: '', utca: '', email: '', hozza: null, kez: [] }
     ]
   };
@@ -420,7 +421,7 @@ function lista() {
     const t = S.v.filter(v => q.split(' ').every(s => ekezetNelkul(v.nev).includes(s))).sort((a, b) => uto(b).localeCompare(uto(a)));
     $('#talalat').innerHTML = t.length ? t.map(v => {
       const kesz = v.kez.filter(k => k.kesz);
-      return `<li><button type="button" class="vendegsor" data-id="${v.id}"><span class="ki"><b>${esc(v.nev)}</b><span class="halk">${kesz.length ? `Utoljára: ${datum(ujabbElol(kesz)[0].datum)} · ${kesz.length} kezelés` : 'Még nem volt kezelésen'}</span></span>${v.hozza ? '' : '<span class="jel figyelj">✍ Aláírás kell</span>'}<span aria-hidden="true">▶</span></button></li>`;
+      return `<li><button type="button" class="vendegsor" data-id="${v.id}"><span class="ki"><b>${esc(v.nev)}</b><span class="halk">${kesz.length ? `Utoljára: ${datum(ujabbElol(kesz)[0].datum)} · ${kesz.length} kezelés` : 'Még nem volt kezelésen'}</span></span>${!v.hozza ? '<span class="jel figyelj">✍ Aláírás kell</span>' : v.hozza.levenni || v.hozza.rekLe ? '<span class="jel figyelj">⚠ Képet levenni</span>' : ''}<span aria-hidden="true">▶</span></button></li>`;
     }).join('') : `<li class="kartya"><p><b>Nincs ilyen nevű vendég.</b></p><p class="halk">Új vendéget a fenti nagy gombbal vehetsz fel.</p></li>`;
     $$('[data-id]', lap).forEach(b => b.onclick = () => menj({ n: 'vendeg', v: +b.dataset.id }));
   };
@@ -439,12 +440,18 @@ function alairasSvg(h) {
   return `<svg class="alairas" viewBox="0 0 ${w} ${m.toFixed(1)}" role="img" aria-label="A vendég aláírása">${h.vonal.map(v => `<polyline points="${v.map(p => (p[0] * w).toFixed(1) + ',' + (p[1] * m).toFixed(1)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`;
 }
 
+/** Visszavont képengedély: a karton tetején és a listán is szól, amíg Dorina nem nyugtázza. */
+const VISSZAVONT = [
+  { mezo: 'levenni', el: 'web', hol: 'weboldal', teendo: 'Vedd le a képét a weboldalról.', gomb: '✓ A weboldalon nincs képe' },
+  { mezo: 'rekLe', el: 'rek', hol: 'reklám és oktatás', teendo: 'Ne használd tovább a képét, és ahol kint van, vedd le.', gomb: '✓ Reklámban, oktatáson nincs képe' }
+];
 function vendegLap() {
   const v = vendeg(S.kep.v), h = v.hozza, hi = hianyzik(v), nyitott = v.kez.find(k => !k.kesz), kesz = ujabbElol(v.kez.filter(k => k.kesz));
   lap.innerHTML = `<div class="cimsor">${visszaGomb('Vendégek')}
     <h1>${esc(v.nev)}</h1>
     ${!h ? `<section class="kartya folyamat"><p><b>✍ Előbb a vendég aláírása kell.</b> Utána kezdheted a kezelést.</p><button type="button" class="gomb fo nagy" id="alair">Aláírás</button></section>`
       : `<button type="button" class="gomb fo nagy" id="kezd">${nyitott ? `⏳ Folytatom: ${datum(nyitott.datum)}` : '📷 Új kezelés'}</button>`}</div>
+    ${VISSZAVONT.filter(x => h && h[x.mezo]).map(x => `<section class="kartya folyamat" data-visszavont="${x.mezo}"><p><b>⚠ Visszavonta az engedélyt: ${x.hol}.</b> ${x.teendo}</p><button type="button" class="gomb" data-levettem="${x.mezo}">${x.gomb}</button></section>`).join('')}
     <div class="vendeglap">
       <div class="lista">
         <section class="kartya"><h2>Számlázási adatok</h2>
@@ -452,8 +459,7 @@ function vendegLap() {
           ${hi.length ? `<p class="jel figyelj">⚠ Hiányzik: ${hi.join(', ')}</p>` : ''}
           <div class="sorban"><button type="button" class="gomb kicsi" id="masol">📋 Másolás a számlához</button><button type="button" class="gomb kicsi" id="javit">✏ Javítás</button></div></section>
         ${h ? `<section class="kartya"><h2>Hozzájárulás</h2><p>✓ ${h.elso ? `Először aláírta: ${datum(h.elso)}<br>Módosította: ${datum(h.datum)}` : `Aláírta: ${datum(h.datum)}`}</p>${alairasSvg(h)}
-          <p>Kép a kartonba: <b>${h.foto ? '✓ igen' : '✗ nem'}</b><br>Kép a weboldalra: <b>${h.web ? '✓ igen' : '✗ nem'}</b></p>
-          ${h.levenni ? '<p class="figyelem"><b>⚠ Visszavonta a weboldalas engedélyt.</b> Ha van fent képe, vedd le.</p><button type="button" class="gomb kicsi" id="levettem">✓ Nincs fent képe</button>' : ''}
+          <p>Kép a kartonba: <b>${h.foto ? '✓ igen' : '✗ nem'}</b><br>Kép a weboldalra: <b>${h.web ? '✓ igen' : '✗ nem'}</b><br>Kép reklámhoz, oktatáshoz: <b>${h.foto && h.rek === undefined ? '– még nem kérdezted' : h.rek ? '✓ igen' : '✗ nem'}</b></p>
           <button type="button" class="gomb kicsi" id="alair">✏ Válasz módosítása</button></section>` : ''}
       </div>
       <section class="lista" aria-label="Kezelések"><h2>Kezelések</h2>
@@ -467,7 +473,7 @@ function vendegLap() {
   $('#javit').onclick = () => menj({ n: 'adat', v: v.id });
   if ($('#alair')) $('#alair').onclick = () => menj({ n: 'alair', v: v.id });
   if ($('#kezd')) $('#kezd').onclick = () => kezd(v);
-  if ($('#levettem')) $('#levettem').onclick = () => { h.levenni = false; mutat(); };
+  $$('[data-levettem]').forEach(b => b.onclick = () => { h[b.dataset.levettem] = false; mutat(); });
   $('#masol').onclick = () => masol([v.nev, cim(v), v.email].filter(Boolean).join('\n'));
   $$('[data-modosit]').forEach(b => b.onclick = () => menj({ n: 'kezeles', v: v.id, k: +b.dataset.modosit }));
   $$('.kep').forEach(b => b.onclick = () => osszevet(kezeles(v, +b.dataset.k)));
@@ -530,7 +536,8 @@ function adatLap() {
     menj({ n: 'alair', v: uj.id });
   };
   if (v) $('#torol').onclick = async () => {
-    if (!await kerdes('Vendég törlése', `${v.nev} kartonja, minden kezelése és képe törlődik. Ezt nem lehet visszacsinálni.`, 'Törlöm', 'Mégsem', true)) return;
+    const kint = VISSZAVONT.filter(x => v.hozza && (v.hozza[x.el] || v.hozza[x.mezo])).map(x => x.hol);
+    if (!await kerdes('Vendég törlése', `${kint.length ? `⚠ Előbb nézd meg, kint van-e a képe (${kint.join('; ')}), és vedd le. ` : ''}${v.nev} kartonja, minden kezelése és képe törlődik. Ezt nem lehet visszacsinálni.`, 'Törlöm', 'Mégsem', true)) return;
     S.v = S.v.filter(x => x !== v); csere({ n: 'lista' }); uzen('✓ A karton törölve');
   };
 }
@@ -543,21 +550,27 @@ function alairLap() {
     <p>👉 Add oda a tabletet a vendégnek: <b>${esc(v.nev)}</b></p></div>
     <div class="ketfele"><div class="oszlop">
     <section class="kartya nyilatkozat"><p class="jel figyelj" style="justify-self:start">TERVEZET – a végleges szöveget hozzáértő nézi át</p>
+      <h2>Az adataim</h2>
       <ol><li>A nevemet, címemet, e-mail-címemet és a kezeléseimhez írt megjegyzéseket Dorina a kezeléseim nyilvántartásához és a számlához használja.</li>
       <li>A nevemet, címemet és e-mail-címemet másnak csak akkor adja át, ha a számlázáshoz vagy jogszabály miatt kell.</li>
       <li>Bármikor kérhetem, hogy mutassa meg, javítsa ki vagy törölje az adataimat. Amit jogszabály miatt meg kell őrizni, például a számlát, az megmarad.</li>
-      <li>A lenti válaszaimat később bármikor megváltoztathatom.</li></ol></section>
+      <li>A lenti válaszaimat később bármikor megváltoztathatom.</li></ol>
+      <h2>A kezelés</h2>
+      <ol start="5"><li>A kezelésről felvilágosítást kaptam, és megértettem.</li>
+      <li>Tudomásul veszem, hogy a távozásom után Dorina nem vállal felelősséget.</li></ol></section>
     <section class="kartya"><p>A kezelést akkor is megkapom, ha nemet mondok.</p>${kerd('foto', 'Készülhet kép a lábamról a kezeléseim előtt és után, a kartonomba?')}
-      ${kerd('web', 'Felkerülhetnek a kartonomban lévő képek név nélkül a Dor Pedi weboldalára?')}</section></div>
+      ${kerd('web', 'Felkerülhetnek a kartonomban lévő képek név nélkül a Dor Pedi weboldalára?')}
+      ${kerd('rek', 'Felhasználhatja Dorina ezeket a képeket reklámhoz és oktatáshoz, a nevem és más adatom nélkül?')}</section></div>
     <div class="oszlop jobb">
     <section class="kartya"><h2>Aláírás</h2><p class="halk">Az aláírás helye: tollal vagy ujjal, a vonal fölött.</p>
       <div class="papir" id="papir"><canvas id="vaszon" role="img" aria-label="Aláírás helye"></canvas></div><p class="hiba" id="al-hiba" role="alert"></p>
       <button type="button" class="gomb kicsi vissza" id="ujra">↺ Törlöm, újra aláírom</button></section>
     <button type="button" class="gomb fo nagy" id="kesz">Aláírtam ✓</button></div></div>`;
-  const web = $('#web-k'), foto = () => $('[name=foto]:checked')?.value, webe = () => $('[name=web]:checked')?.value;
-  web.hidden = true;
-  $$('[name=foto]').forEach(r => r.onchange = () => { web.hidden = foto() !== '1'; $('#foto-hiba').textContent = ''; });
+  const web = $('#web-k'), foto = () => $('[name=foto]:checked')?.value, webe = () => $('[name=web]:checked')?.value, rek = $('#rek-k'), reke = () => $('[name=rek]:checked')?.value;
+  web.hidden = rek.hidden = true;
+  $$('[name=foto]').forEach(r => r.onchange = () => { web.hidden = rek.hidden = foto() !== '1'; $('#foto-hiba').textContent = ''; });
   $$('[name=web]').forEach(r => r.onchange = () => { $('#web-hiba').textContent = ''; });
+  $$('[name=rek]').forEach(r => r.onchange = () => { $('#rek-hiba').textContent = ''; });
 
   const c = $('#vaszon'), g = c.getContext('2d');
   const huz = v => { g.beginPath(); v.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (v.length === 1) g.lineTo(v[0][0] + .1, v[0][1]); g.stroke(); };
@@ -600,11 +613,13 @@ function alairLap() {
   orseg = { piszkos: () => vonal.length > 0 || !!foto(), kerdes: ['Megszakítja az aláírást?', 'A válaszok és az aláírás elvesznek.', 'Igen, megszakítom', 'Nem, folytatom'] };
   $('#vissza').onclick = () => kilep({ n: 'vendeg', v: v.id });
   $('#kesz').onclick = async () => {
-    const f = foto(), w = webe();
+    const f = foto(), w = webe(), o = reke();
     $('#foto-hiba').textContent = f ? '' : 'Itt még kell egy válasz: igen vagy nem.';
     $('#web-hiba').textContent = f === '1' && !w ? 'Itt még kell egy válasz: igen vagy nem.' : '';
+    $('#rek-hiba').textContent = f === '1' && !o ? 'Itt még kell egy válasz: igen vagy nem.' : '';
     if (!f) { $('[name=foto]').focus(); return; }
     if (f === '1' && !w) { $('[name=web]').focus(); return; }
+    if (f === '1' && !o) { $('[name=rek]').focus(); return; }
     const hossz = vonal.reduce((o, v) => o + v.reduce((s, p, i) => i ? s + Math.hypot(p[0] - v[i - 1][0], p[1] - v[i - 1][1]) : 0, 0), 0);
     if (hossz < 80) { $('#al-hiba').textContent = 'Az aláírás még hiányzik.'; $('#papir').dataset.hiba = '1'; $('#papir').scrollIntoView({ block: 'center' }); return; }
     const pontok = vonal.flat(), X = pontok.map(p => p[0]), Y = pontok.map(p => p[1]);
@@ -617,8 +632,8 @@ function alairLap() {
       v.kez.forEach(k => { k.e = []; k.u = []; });
       v.kez = v.kez.filter(k => k.kesz || !ures(k));
     }
-    const regi = v.hozza, webre = f === '1' && w === '1';
-    v.hozza = { datum: new Date().toISOString(), elso: regi ? regi.elso || regi.datum : null, levenni: !!regi && (regi.web || !!regi.levenni) && !webre, foto: f === '1', web: webre, arany: sz / ma, vonal: vonal.map(l => l.map(p => [+((p[0] - x0) / sz).toFixed(4), +((p[1] - y0) / ma).toFixed(4)])) };
+    const regi = v.hozza, webre = f === '1' && w === '1', rekre = f === '1' && o === '1';
+    v.hozza = { datum: new Date().toISOString(), elso: regi ? regi.elso || regi.datum : null, levenni: !!regi && (regi.web || !!regi.levenni) && !webre, rekLe: !!regi && (!!regi.rek || !!regi.rekLe) && !rekre, foto: f === '1', web: webre, rek: rekre, arany: sz / ma, vonal: vonal.map(l => l.map(p => [+((p[0] - x0) / sz).toFixed(4), +((p[1] - y0) / ma).toFixed(4)])) };
     csere({ n: 'koszon', v: v.id });
   };
 }
@@ -704,7 +719,7 @@ $('#elolrol').onclick = async () => {
   const b = S.betu; S = alapadat(); S.betu = b; elozoKep = ''; csere({ n: 'lista' }); uzen('✓ Kezdődhet elölről');
 };
 /* a készülék pontos mérete: ebből tudjuk, mekkora helyre kell tervezni */
-function meret() { $('#meret').textContent = `Minta 2 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
+function meret() { $('#meret').textContent = `Minta 3 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
 addEventListener('resize', meret);
 meret();
 if (!letezik(S.kep)) S.kep = { n: 'lista' };
