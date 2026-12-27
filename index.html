@@ -81,7 +81,7 @@ main > * { min-width: 0; }
 
 .mezo { display: grid; gap: .3rem; }
 .mezo label, .cimke { font-weight: 700; }
-input[type=text], input[type=email], input[type=search], textarea { width: 100%; min-height: 3.2rem; padding: .6rem .9rem; border: 2px solid var(--keret); border-radius: 12px; background: var(--lap); color: var(--tinta); font: 1.05rem/1.4 var(--sans); }
+input[type=text], input[type=email], input[type=search], input[type=date], input[type=time], textarea { width: 100%; min-height: 3.2rem; padding: .6rem .9rem; border: 2px solid var(--keret); border-radius: 12px; background: var(--lap); color: var(--tinta); font: 1.05rem/1.4 var(--sans); }
 input[type=search] { min-height: 3.8rem; font-size: 1.2rem; }
 textarea { min-height: 6rem; resize: vertical; }
 [aria-invalid=true] { border-color: var(--hiba) !important; }
@@ -117,6 +117,9 @@ textarea { min-height: 6rem; resize: vertical; }
 .fotogomb .ikon { font-size: 2.2rem; line-height: 1; }
 .fotogomb.van .ikon { font-size: 1.3rem; }
 
+.idopont { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: .8rem; }
+.idopont input { min-width: 0; }
+.kovetkezo { border: 2px solid var(--kek-kozep); }
 /* a lábrajz mindig fehér papír, sötét módban is: a jelölés így mindig ugyanúgy látszik */
 .lablap { display: block; width: 100%; height: auto; border: 1px solid var(--keret); border-radius: 12px; background: #fff; }
 .jelek { fill: none; stroke: #B3261E; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
@@ -315,15 +318,25 @@ const labSvg = (r, extra = '') => `<svg class="lablap" viewBox="0 0 ${LAP.join('
 const labGomb = (r, attr, felirat) => `<button type="button" class="labkep" ${attr} aria-label="${felirat}">${labSvg(r, 'aria-hidden="true"')}</button>`;
 const karika = (x, y, a, b) => Array.from({ length: 25 }, (_, i) => [Math.round(x + a * Math.cos(i / 3.9)), Math.round(y + b * Math.sin(i / 3.9))]);
 
+/* a következő időpont két szöveg: nap (ÉÉÉÉ-HH-NN) és óra (ÓÓ:PP), helyi idő szerint */
+const kulcs = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const napKulcs = n => { const d = new Date(napja(n)); while ([0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); return kulcs(d); };
+const jonSzoveg = j => `${datumNap(j[0] + 'T12:00')}, ${j[1]}`;
+/* a legutóbbi kezelésnél felírt időpont; ha már elmúlt, nem mutatjuk */
+function kovetkezo(v) {
+  const k = ujabbElol(v.kez).find(x => x.jon[0] && x.jon[1]);
+  return k && new Date(`${k.jon[0]}T${k.jon[1]}`) >= new Date() ? k.jon : null;
+}
+
 function alapadat() {
   const B = ['#F2C9A8', '#E9B78F', '#F6D3B8'];
-  const kez = (id, nap, perc, megj, b, kepek = true) => ({ id, datum: napja(nap), perc, megj, e: kepek ? [rajz(false, B[b])] : [], u: kepek ? [rajz(true, B[b])] : [], rajz: [], kesz: true });
+  const kez = (id, nap, perc, megj, b, kepek = true) => ({ id, datum: napja(nap), perc, megj, e: kepek ? [rajz(false, B[b])] : [], u: kepek ? [rajz(true, B[b])] : [], rajz: [], jon: ['', ''], kesz: true });
   const ok = (nap, web, rek) => ({ datum: napja(nap), foto: true, web, rek, vonal: firka, arany: 3 });
   const pelda = { rajz: [karika(334, 424, 44, 46), karika(601, 120, 25, 50)] };
   return {
     betu: 0, kov: 100, kep: { n: 'lista' }, ujvendeg: null,
     v: [
-      { id: 1, nev: 'Minta Mária', irsz: '3000', hely: 'Hatvan', utca: 'Minta utca 1.', email: 'maria@example.com', hozza: ok(62, true, true), kez: [{ ...kez(11, 6, 60, 'Piros lakkot kért. Hat hét múlva jönne újra.', 0), ...pelda }, kez(12, 62, 75, '', 0)] },
+      { id: 1, nev: 'Minta Mária', irsz: '3000', hely: 'Hatvan', utca: 'Minta utca 1.', email: 'maria@example.com', hozza: ok(62, true, true), kez: [{ ...kez(11, 6, 60, 'Piros lakkot kért. Hat hét múlva jönne újra.', 0), ...pelda, jon: [napKulcs(-36), '10:00'] }, kez(12, 62, 75, '', 0)] },
       { id: 2, nev: 'Teszt Elek', irsz: '3000', hely: 'Hatvan', utca: 'Próba tér 12.', email: 'elek@example.com', hozza: ok(20, false, true), kez: [kez(21, 20, 45, 'Délután jó neki, négy óra után.', 1)] },
       { id: 3, nev: 'Példa Piroska', irsz: '3021', hely: 'Lőrinci', utca: 'Kitalált köz 5.', email: 'piroska@example.com', hozza: { ...ok(34, false, false), foto: false }, kez: [kez(31, 34, 60, '', 2, false)] },
       { id: 4, nev: 'Kitalált Kinga', irsz: '', hely: '', utca: '', email: '', hozza: null, kez: [] }
@@ -335,7 +348,7 @@ function alapadat() {
 let S;
 try { S = JSON.parse(localStorage.getItem(TAR)); } catch { S = null; }
 if (!S || !Array.isArray(S.v) || !(Date.now() - S.mentve < FRISS * 3600e3)) S = alapadat();
-S.v.forEach(v => v.kez.forEach(k => { k.rajz = k.rajz || []; }));   // a Minta 3-ban kezdett próbálkozásokban még nincs rajz
+S.v.forEach(v => v.kez.forEach(k => { k.rajz = k.rajz || []; k.jon = k.jon || ['', '']; }));   // a Minta 3-ban kezdett próbálkozásokban még nincs rajz, a Minta 4-ben következő időpont
 /* igaz, ha a mentés sikerült; ha a tár megtelt, a szalag figyelmeztet */
 function ment() {
   let tele = false, ok = false;
@@ -347,7 +360,7 @@ function ment() {
 const folyik = new Set();
 const vendeg = id => S.v.find(v => v.id === id);
 const kezeles = (v, id) => v && v.kez.find(k => k.id === id);
-const ures = k => !folyik.has(k) && !k.e.length && !k.u.length && !k.rajz.length && !k.perc && !k.megj.trim();
+const ures = k => !folyik.has(k) && !k.e.length && !k.u.length && !k.rajz.length && !k.jon.some(Boolean) && !k.perc && !k.megj.trim();
 const cim = v => [[v.irsz, v.hely].filter(Boolean).join(' '), v.utca].filter(Boolean).join(', ');
 const hianyzik = v => [!v.nev && 'név', !(v.irsz && v.hely && v.utca) && 'cím', !v.email && 'e-mail'].filter(Boolean);
 const ujabbElol = a => [...a].sort((x, y) => y.datum.localeCompare(x.datum) || y.id - x.id);
@@ -447,7 +460,7 @@ async function kezd(v) {
       if (ezt) k = mai;
     }
   }
-  if (!k) { k = { id: S.kov++, datum: new Date().toISOString(), perc: null, megj: '', e: [], u: [], rajz: [], kesz: false }; v.kez.push(k); }
+  if (!k) { k = { id: S.kov++, datum: new Date().toISOString(), perc: null, megj: '', e: [], u: [], rajz: [], jon: ['', ''], kesz: false }; v.kez.push(k); }
   menj({ n: 'kezeles', v: v.id, k: k.id });
 }
 
@@ -464,7 +477,7 @@ function lista() {
     const t = S.v.filter(v => q.split(' ').every(s => ekezetNelkul(v.nev).includes(s))).sort((a, b) => uto(b).localeCompare(uto(a)));
     $('#talalat').innerHTML = t.length ? t.map(v => {
       const kesz = v.kez.filter(k => k.kesz);
-      return `<li><button type="button" class="vendegsor" data-id="${v.id}"><span class="ki"><b>${esc(v.nev)}</b><span class="halk">${kesz.length ? `Utoljára: ${datum(ujabbElol(kesz)[0].datum)} · ${kesz.length} kezelés` : 'Még nem volt kezelésen'}</span></span>${!v.hozza ? '<span class="jel figyelj">✍ Aláírás kell</span>' : v.hozza.levenni || v.hozza.rekLe ? '<span class="jel figyelj">⚠ Képet levenni</span>' : ''}<span aria-hidden="true">▶</span></button></li>`;
+      return `<li><button type="button" class="vendegsor" data-id="${v.id}"><span class="ki"><b>${esc(v.nev)}</b><span class="halk">${kesz.length ? `Utoljára: ${datum(ujabbElol(kesz)[0].datum)} · ${kesz.length} kezelés` : 'Még nem volt kezelésen'}${kovetkezo(v) ? `<br>📅 Következő: ${esc(jonSzoveg(kovetkezo(v)))}` : ''}</span></span>${!v.hozza ? '<span class="jel figyelj">✍ Aláírás kell</span>' : v.hozza.levenni || v.hozza.rekLe ? '<span class="jel figyelj">⚠ Képet levenni</span>' : ''}<span aria-hidden="true">▶</span></button></li>`;
     }).join('') : `<li class="kartya"><p><b>Nincs ilyen nevű vendég.</b></p><p class="halk">Új vendéget a fenti nagy gombbal vehetsz fel.</p></li>`;
     $$('[data-id]', lap).forEach(b => b.onclick = () => menj({ n: 'vendeg', v: +b.dataset.id }));
   };
@@ -495,6 +508,7 @@ function vendegLap() {
     ${!h ? `<section class="kartya folyamat"><p><b>✍ Előbb a vendég aláírása kell.</b> Utána kezdheted a kezelést.</p><button type="button" class="gomb fo nagy" id="alair">Aláírás</button></section>`
       : `<button type="button" class="gomb fo nagy" id="kezd">${nyitott ? `⏳ Folytatom: ${datum(nyitott.datum)}` : '📷 Új kezelés'}</button>`}</div>
     ${VISSZAVONT.filter(x => h && h[x.mezo]).map(x => `<section class="kartya folyamat" data-visszavont="${x.mezo}"><p><b>⚠ Visszavonta az engedélyt: ${x.hol}.</b> ${x.teendo}</p><button type="button" class="gomb" data-levettem="${x.mezo}">${x.gomb}</button></section>`).join('')}
+    ${kovetkezo(v) ? `<p class="kartya kovetkezo"><span>📅 Következő időpont: <b>${esc(jonSzoveg(kovetkezo(v)))}</b></span></p>` : ''}
     <div class="vendeglap">
       <div class="lista">
         <section class="kartya"><h2>Számlázási adatok</h2>
@@ -705,10 +719,20 @@ function kezelesLap() {
       <button type="button" class="gomb" data-rajzol>${k.rajz.length ? '✏ Tovább rajzolok' : '✏ Megjelölöm a lábrajzon'}</button></section></div>
     <div class="oszlop jobb"><section class="kartya"><h2 id="perc-cim">Mennyi ideig tartott?</h2><div class="csipek" role="group" aria-labelledby="perc-cim">${PERCEK.map(p => `<button type="button" class="csip" data-perc="${p}" aria-pressed="${k.perc === p}">${p} perc</button>`).join('')}</div></section>
     <section class="kartya"><div class="mezo"><label for="megj"><span class="cimke">Egyéb megjegyzés</span></label><textarea id="megj" aria-describedby="megj-sugo" placeholder="Például: piros lakkot kért">${esc(k.megj)}</textarea><p class="halk" id="megj-sugo">Betegséget, gyógyszert ide ne írj.</p></div></section>
+    <section class="kartya"><h2>Következő időpont</h2>
+      <div class="idopont"><div class="mezo"><label for="jon-nap">Nap</label><input type="date" id="jon-nap" value="${esc(k.jon[0])}" min="${kulcs(new Date(k.datum))}" aria-describedby="jon-hiba"></div>
+      <div class="mezo"><label for="jon-ora">Óra</label><input type="time" id="jon-ora" value="${esc(k.jon[1])}" step="900" aria-describedby="jon-hiba"></div></div>
+      <p class="hiba" id="jon-hiba" role="alert"></p>
+      <p class="halk">Ha most nem beszéltetek meg újat, hagyd üresen. A mintában ez csak a kartonra kerül, a naptáradba még nem.</p>
+      <button type="button" class="gomb kicsi vissza" id="jon-torol">✗ Nincs új időpont</button></section>
     <button type="button" class="gomb fo nagy" id="kesz">${k.kesz ? 'Rendben ✓' : 'Kész, befejeztem ✓'}</button>
     ${k.kesz || !ures(k) ? '<button type="button" class="gomb veszely kicsi vissza" id="torol">🗑 Ezt a kezelést törlöm</button>' : ''}</div></div>`;
   $('#vissza').onclick = () => terj({ n: 'vendeg', v: v.id });
   $$('[data-rajzol]').forEach(b => b.onclick = () => menj({ n: 'labrajz', v: v.id, k: k.id }));
+  const jonGomb = () => { $('#jon-torol').hidden = !k.jon.some(Boolean); };
+  ['#jon-nap', '#jon-ora'].forEach((q, i) => $(q).onchange = e => { k.jon[i] = e.target.value; $('#jon-hiba').textContent = ''; $(q).removeAttribute('aria-invalid'); jonGomb(); ment(); });
+  $('#jon-torol').onclick = () => { k.jon = ['', '']; ['#jon-nap', '#jon-ora'].forEach(q => { $(q).value = ''; $(q).removeAttribute('aria-invalid'); }); $('#jon-hiba').textContent = ''; jonGomb(); ment(); };
+  jonGomb();
   $('#megj').oninput = e => { k.megj = e.target.value; ment(); };
   $$('[data-perc]').forEach(b => b.onclick = () => { const p = +b.dataset.perc; k.perc = k.perc === p ? null : p; $$('[data-perc]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.perc === k.perc))); ment(); });
   $$('[data-foto]').forEach(i => i.onchange = async () => {
@@ -741,6 +765,9 @@ function kezelesLap() {
   };
   $('#kesz').onclick = async () => {
     if (folyik.has(k)) { uzen('Egy pillanat, a kép még készül…'); return; }
+    /* fél időpont vagy a kezelésnél korábbi nap nem maradhat a kartonon */
+    const [nap, ora] = k.jon, rossz = nap && nap < kulcs(new Date(k.datum)) ? ['#jon-nap', 'Ez a nap korábbi, mint a kezelés. Válassz egy későbbit.'] : nap && !ora ? ['#jon-ora', 'Az óra még hiányzik.'] : ora && !nap ? ['#jon-nap', 'A nap még hiányzik.'] : null;
+    if (rossz) { $('#jon-hiba').textContent = rossz[1]; $(rossz[0]).setAttribute('aria-invalid', 'true'); $(rossz[0]).scrollIntoView({ block: 'center' }); $(rossz[0]).focus({ preventScroll: true }); return; }
     if (ures(k)) { uzen(foto ? 'Még üres: készíts képet, jelölj a lábrajzon, válassz időt, vagy írj megjegyzést.' : 'Még üres: jelölj a lábrajzon, válassz időt, vagy írj megjegyzést.'); return; }
     const hi = [foto && !k.e.length && 'az „Előtte” kép', foto && !k.u.length && 'az „Utána” kép', !k.perc && 'a kezelési idő'].filter(Boolean);
     if (!k.kesz && hi.length && !await kerdes('Valami még hiányzik', `Ez maradt ki: ${hi.join(', ')}.`, 'Befejezem így', 'Visszamegyek')) return;
@@ -813,7 +840,7 @@ $('#elolrol').onclick = async () => {
   const b = S.betu; S = alapadat(); S.betu = b; elozoKep = ''; csere({ n: 'lista' }); uzen('✓ Kezdődhet elölről');
 };
 /* a készülék pontos mérete: ebből tudjuk, mekkora helyre kell tervezni */
-function meret() { $('#meret').textContent = `Minta 4 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
+function meret() { $('#meret').textContent = `Minta 5 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
 addEventListener('resize', meret);
 meret();
 if (!letezik(S.kep)) S.kep = { n: 'lista' };
