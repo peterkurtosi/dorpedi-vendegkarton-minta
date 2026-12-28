@@ -102,20 +102,20 @@ textarea { min-height: 6rem; resize: vertical; }
 .adatok dt { font-size: .85rem; color: var(--halvany); }
 .adatok dd { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 .alairas { display: block; width: 100%; height: 5rem; border-bottom: 2px solid var(--keret); color: var(--tinta); }
-.parok { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.parok { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem 1.6rem; }
 .par { display: grid; gap: .35rem; align-content: start; min-width: 0; }
-.kepek { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr)); }
+/* legfeljebb két oszlop: bal és jobb egymás mellett; ha nem fér ki, egymás alá kerülnek */
+.helyek { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(6.6rem, 50% - .25rem)), 1fr)); }
+.kep .hely { display: block; padding: .3rem .2rem; font: 700 .95rem var(--sans); color: var(--tinta); background: var(--lap); overflow-wrap: anywhere; }
 .kep { padding: 0; border: 1px solid var(--vonal); border-radius: 12px; overflow: hidden; background: var(--kek-halvany); cursor: pointer; }
 .kep img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
 .nincs-kep { display: grid; place-items: center; text-align: center; min-height: 5rem; border: 2px dashed var(--keret); border-radius: 12px; color: var(--halvany); font-size: .92rem; padding: .5rem; }
 .megjegyzes { white-space: pre-wrap; }
 
-.fotogomb { position: relative; display: grid; place-items: center; align-content: center; gap: .2rem; min-height: 8rem; padding: .8rem; border: 3px dashed var(--kek-kozep); border-radius: 16px; background: var(--kek-halvany); color: var(--kek); font-weight: 700; font-size: 1.15rem; text-align: center; cursor: pointer; }
-.fotogomb.van { min-height: 3.6rem; border-width: 2px; font-size: 1rem; }
+.fotogomb { position: relative; display: grid; place-items: center; align-content: center; gap: .2rem; min-height: 7rem; padding: .5rem; border: 3px dashed var(--kek-kozep); border-radius: 16px; background: var(--kek-halvany); color: var(--kek); font-weight: 700; font-size: 1.05rem; text-align: center; cursor: pointer; }
 .fotogomb input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 0; }
 .fotogomb:focus-within { outline: 3px solid var(--kek-kozep); outline-offset: 3px; }
 .fotogomb .ikon { font-size: 2.2rem; line-height: 1; }
-.fotogomb.van .ikon { font-size: 1.3rem; }
 
 .idopont { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: .8rem; }
 .idopont input { min-width: 0; }
@@ -160,7 +160,7 @@ dialog::backdrop { background: rgba(8, 20, 40, .6); }
 #ablak-belso > * { min-width: 0; }
 .osszevet { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .osszevet img, .egykep { width: 100%; max-height: 62dvh; object-fit: contain; background: var(--kek-halvany); border-radius: 12px; }
-.osszevet img + img { margin-top: .5rem; }
+.ragad { position: sticky; bottom: 0; }
 
 .uzenet { position: fixed; left: 50%; top: .8rem; transform: translate(-50%, -200%); width: max-content; max-width: calc(100vw - 2rem); padding: .8rem 1.3rem; border-radius: 14px; border: 2px solid var(--meleg-szoveg); background: var(--meleg-halvany); color: var(--meleg-szoveg); font-weight: 700; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); transition: transform .25s, visibility .25s; visibility: hidden; pointer-events: none; z-index: 10; }
 .uzenet.lathato { transform: translate(-50%, 0); visibility: visible; }
@@ -275,12 +275,24 @@ const ekezetNelkul = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,
 const datum = d => new Date(d).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' });
 const datumNap = d => new Date(d).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 const PERCEK = [30, 45, 60, 75, 90, 120];
-const LEGTOBB_KEP = 4;
+/* minden oldalon (előtte, utána) ugyanaz a négy hely; ami üres, az null */
+const HELYEK = ['Bal talp', 'Jobb talp', 'Bal körmök', 'Jobb körmök'];
+const nincsKep = () => HELYEK.map(() => null);
+const kepDb = l => l.filter(Boolean).length;
+/* amiről csak az egyik kép készült el: ezt könnyű elfelejteni */
+const parNelkul = k => HELYEK.flatMap((h, i) => !k.e[i] === !k.u[i] ? [] : [`az „${k.e[i] ? 'Utána' : 'Előtte'}” ${h.toLowerCase()}`]);
 const FRISS = 12;
 const maiE = d => new Date(d).toDateString() === new Date().toDateString();
 
 /* ---------- mintaadatok ---------- */
-function rajz(utana, bor) {
+function rajz(utana, bor, hely) {
+  /* az alaprajz mindig a jobb láb: talpról nézve jobbra, felülről nézve balra van a nagylábujj; a bal ennek a tükörképe */
+  const keret = belul => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" width="960" height="720"><rect width="480" height="360" fill="${utana ? '#DCEBFA' : '#E4E6EA'}"/><g${hely % 2 ? '' : ' transform="translate(480 0) scale(-1 1)"'}>${belul}</g><text x="240" y="346" font-family="sans-serif" font-size="22" font-weight="700" text-anchor="middle" fill="#3A2A20">MINTARAJZ – ${utana ? 'UTÁNA' : 'ELŐTTE'}</text></svg>`);
+  if (hely < 2) {
+    const ujjak = [[330, 66, 32, 40], [268, 52, 22, 30], [220, 56, 20, 27], [176, 68, 18, 25], [136, 88, 16, 22]].map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${bor}" stroke="#0002" stroke-width="2"/>`).join('');
+    const bore = utana ? '' : '<g fill="#D9C07A" stroke="#9A7B34" stroke-width="2.5"><ellipse cx="318" cy="136" rx="38" ry="22"/><path d="M176 268C176 236 300 236 300 268C300 322 176 322 176 268Z"/></g><path d="M196 262l18 14M226 288l4 18M262 256l-8 20M284 280l-16 8M300 130l14 10M332 128l-6 14" stroke="#7A5F22" stroke-width="3" stroke-linecap="round"/>';
+    return keret(`${ujjak}<path d="M116 120C104 190 158 214 160 270C164 330 312 330 316 270C318 220 372 190 366 118C330 82 160 86 116 120Z" fill="${bor}" stroke="#0002" stroke-width="2"/>${bore}`);
+  }
   const ujj = [[92, 150, 58, 84], [196, 168, 40, 62], [272, 182, 36, 55], [342, 198, 33, 49], [406, 218, 30, 43]];
   const korom = utana ? '#F7C9CF' : '#D9C07A', szel = utana ? '#E39AA6' : '#9A7B34';
   const db = ujj.map(([x, y, a, b], i) => {
@@ -290,7 +302,7 @@ function rajz(utana, bor) {
       : `<path d="M${x - kx} ${fy + ky}L${x - kx * 1.05} ${fy - ky * .8}L${x - kx * .4} ${fy - ky * 1.35}L${x} ${fy - ky * .95}L${x + kx * .5} ${fy - ky * 1.4}L${x + kx} ${fy - ky * .7}L${x + kx * .95} ${fy + ky}Z" fill="${korom}" stroke="${szel}" stroke-width="3" stroke-linejoin="round"/><path d="M${x - kx * .5} ${fy}h${kx * (i % 2 ? .8 : 1)}M${x - kx * .3} ${fy + ky * .5}h${kx * .8}" stroke="${szel}" stroke-width="2.5" opacity=".7"/>`;
     return `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${bor}" stroke="#0002" stroke-width="2"/>${k}`;
   }).join('');
-  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" width="960" height="720"><rect width="480" height="360" fill="${utana ? '#DCEBFA' : '#E4E6EA'}"/><path d="M34 160C20 260 40 330 60 360H430C446 320 446 260 436 216Z" fill="${bor}"/>${db}<text x="240" y="336" font-family="sans-serif" font-size="22" font-weight="700" text-anchor="middle" fill="#3A2A20">MINTARAJZ – ${utana ? 'UTÁNA' : 'ELŐTTE'}</text></svg>`);
+  return keret(`<path d="M34 160C20 260 40 330 60 360H430C446 320 446 260 436 216Z" fill="${bor}"/>${db}`);
 }
 const napja = n => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(10, 0, 0, 0); return d.toISOString(); };
 const firka = (() => {
@@ -330,7 +342,7 @@ function kovetkezo(v) {
 
 function alapadat() {
   const B = ['#F2C9A8', '#E9B78F', '#F6D3B8'];
-  const kez = (id, nap, perc, megj, b, kepek = true) => ({ id, datum: napja(nap), perc, megj, e: kepek ? [rajz(false, B[b])] : [], u: kepek ? [rajz(true, B[b])] : [], rajz: [], jon: ['', ''], kesz: true });
+  const kez = (id, nap, perc, megj, b, kepek = true) => ({ id, datum: napja(nap), perc, megj, e: kepek ? HELYEK.map((_, i) => rajz(false, B[b], i)) : nincsKep(), u: kepek ? HELYEK.map((_, i) => rajz(true, B[b], i)) : nincsKep(), rajz: [], jon: ['', ''], kesz: true });
   const ok = (nap, web, rek) => ({ datum: napja(nap), foto: true, web, rek, vonal: firka, arany: 3 });
   const pelda = { rajz: [karika(334, 424, 44, 46), karika(601, 120, 25, 50)] };
   return {
@@ -348,7 +360,7 @@ function alapadat() {
 let S;
 try { S = JSON.parse(localStorage.getItem(TAR)); } catch { S = null; }
 if (!S || !Array.isArray(S.v) || !(Date.now() - S.mentve < FRISS * 3600e3)) S = alapadat();
-S.v.forEach(v => v.kez.forEach(k => { k.rajz = k.rajz || []; k.jon = k.jon || ['', '']; }));   // a Minta 3-ban kezdett próbálkozásokban még nincs rajz, a Minta 4-ben következő időpont
+S.v.forEach(v => v.kez.forEach(k => { ['e', 'u'].forEach(o => { k[o] = HELYEK.map((_, i) => k[o][i] || null); }); k.rajz = k.rajz || []; k.jon = k.jon || ['', '']; }));   // a Minta 3-ban kezdett próbálkozásokban még nincs rajz, a Minta 4-ben következő időpont, a Minta 5-ben a képeknek nincs helye
 /* igaz, ha a mentés sikerült; ha a tár megtelt, a szalag figyelmeztet */
 function ment() {
   let tele = false, ok = false;
@@ -357,10 +369,11 @@ function ment() {
   return ok;
 }
 /* kezelések, amelyeknek épp készül egy képe: ezeket nem szabad üresnek venni */
-const folyik = new Set();
+const folyik = new Map();
+const folyikMeg = (k, n) => { const db = (folyik.get(k) || 0) + n; if (db > 0) folyik.set(k, db); else folyik.delete(k); };
 const vendeg = id => S.v.find(v => v.id === id);
 const kezeles = (v, id) => v && v.kez.find(k => k.id === id);
-const ures = k => !folyik.has(k) && !k.e.length && !k.u.length && !k.rajz.length && !k.jon.some(Boolean) && !k.perc && !k.megj.trim();
+const ures = k => !folyik.has(k) && !kepDb(k.e) && !kepDb(k.u) && !k.rajz.length && !k.jon.some(Boolean) && !k.perc && !k.megj.trim();
 const cim = v => [[v.irsz, v.hely].filter(Boolean).join(' '), v.utca].filter(Boolean).join(', ');
 const hianyzik = v => [!v.nev && 'név', !(v.irsz && v.hely && v.utca) && 'cím', !v.email && 'e-mail'].filter(Boolean);
 const ujabbElol = a => [...a].sort((x, y) => y.datum.localeCompare(x.datum) || y.id - x.id);
@@ -443,7 +456,7 @@ function mutat() {
 }
 const visszaGomb = s => `<button type="button" class="gomb kicsi vissza" id="vissza">◀ ${esc(s)}</button>`;
 
-const kepHiany = (v, k) => !v.hozza?.foto ? '' : !k.e.length && !k.u.length ? 'Még nincs kép.' : !k.e.length ? 'Az „Előtte” kép még hiányzik.' : !k.u.length ? 'Az „Utána” kép még hiányzik.' : '';
+const kepHiany = (v, k) => !v.hozza?.foto ? '' : !kepDb(k.e) && !kepDb(k.u) ? 'Még nincs kép.' : !kepDb(k.e) ? 'Az „Előtte” képek még hiányoznak.' : !kepDb(k.u) ? 'Az „Utána” képek még hiányoznak.' : parNelkul(k).length ? `Még hiányzik: ${parNelkul(k).join(', ')}.` : '';
 
 /* új kezelés vagy folytatás: a régi, nyitva felejtett kezelésbe ne kerüljön mai kép */
 async function kezd(v) {
@@ -460,7 +473,7 @@ async function kezd(v) {
       if (ezt) k = mai;
     }
   }
-  if (!k) { k = { id: S.kov++, datum: new Date().toISOString(), perc: null, megj: '', e: [], u: [], rajz: [], jon: ['', ''], kesz: false }; v.kez.push(k); }
+  if (!k) { k = { id: S.kov++, datum: new Date().toISOString(), perc: null, megj: '', e: nincsKep(), u: nincsKep(), rajz: [], jon: ['', ''], kesz: false }; v.kez.push(k); }
   menj({ n: 'kezeles', v: v.id, k: k.id });
 }
 
@@ -487,8 +500,8 @@ function lista() {
   $$('[data-folytat]').forEach(b => b.onclick = () => kezd(vendeg(+b.dataset.folytat)));
 }
 
-const kepsor = (lista, nev, k) => lista.length
-  ? `<div class="kepek">${lista.map((s, i) => `<button type="button" class="kep" data-k="${k.id}" aria-label="${nev} kép, ${i + 1}. – nagyban"><img src="${esc(s)}" alt=""></button>`).join('')}</div>`
+const kepsor = (lista, nev, k) => kepDb(lista)
+  ? `<div class="helyek">${lista.map((s, i) => s ? `<button type="button" class="kep" data-k="${k.id}" data-i="${i}" aria-label="${nev}, ${HELYEK[i].toLowerCase()} – nagyban"><img src="${esc(s)}" alt=""><span class="hely">${HELYEK[i]}</span></button>` : '').join('')}</div>`
   : `<div class="nincs-kep">Nincs kép</div>`;
 
 function alairasSvg(h) {
@@ -521,7 +534,7 @@ function vendegLap() {
       </div>
       <section class="lista" aria-label="Kezelések"><h2>Kezelések</h2>
         ${kesz.map(k => `<article class="kartya"><div class="sorban szet"><h3>${datum(k.datum)}</h3><span class="halk">${k.perc ? k.perc + ' perc' : 'Nincs idő megadva'}</span></div>
-          ${k.e.length || k.u.length ? `<div class="parok"><div class="par"><span class="cimke">Előtte</span>${kepsor(k.e, 'Előtte', k)}</div><div class="par"><span class="cimke">Utána</span>${kepsor(k.u, 'Utána', k)}</div></div>` : '<p class="halk">Nincs kép.</p>'}
+          ${kepDb(k.e) || kepDb(k.u) ? `<div class="parok"><div class="par"><span class="cimke">Előtte</span>${kepsor(k.e, 'Előtte', k)}</div><div class="par"><span class="cimke">Utána</span>${kepsor(k.u, 'Utána', k)}</div></div>` : '<p class="halk">Nincs kép.</p>'}
           ${k.rajz.length ? `<div class="par"><span class="cimke">Lábrajz</span>${labGomb(k.rajz, `data-lab="${k.id}"`, 'Lábrajz – nagyban')}</div>` : ''}
           ${k.megj ? `<p class="megjegyzes">${esc(k.megj)}</p>` : ''}
           <div class="sorban"><button type="button" class="gomb kicsi" data-modosit="${k.id}" aria-label="${datum(k.datum)}, javítás">✏ Javítás</button></div></article>`).join('') || '<p class="kartya halk">Még nem volt kezelés.</p>'}
@@ -539,7 +552,7 @@ function vendegLap() {
     nyisd(`<h2 id="ablak-cim">Lábrajz – ${datum(k.datum)}</h2>${labSvg(k.rajz, 'role="img" aria-label="Lábrajz a jelölésekkel"')}<button type="button" class="gomb fo" id="bezar">Bezárom</button>`, true);
     $('#bezar').onclick = () => ablak.close();
   });
-  $$('.kep').forEach(b => b.onclick = () => osszevet(kezeles(v, +b.dataset.k)));
+  $$('.kep').forEach(b => b.onclick = () => osszevet(kezeles(v, +b.dataset.k), +b.dataset.i));
 }
 
 async function masol(s) {
@@ -552,9 +565,12 @@ async function masol(s) {
   uzen(ok ? '✓ Kimásolva. A számlázóban illeszd be.' : 'A másolás itt nem sikerült.');
 }
 
-function osszevet(k) {
-  const o = (l, n) => `<div class="par"><span class="cimke">${n}</span>${l.map(s => `<img src="${esc(s)}" alt="${n} kép">`).join('') || '<div class="nincs-kep">Nincs kép</div>'}</div>`;
-  nyisd(`<h2 id="ablak-cim">${datum(k.datum)}</h2><div class="osszevet">${o(k.e, 'Előtte')}${o(k.u, 'Utána')}</div><button type="button" class="gomb fo" id="bezar">Bezárom</button>`, true);
+/* helyenként egymás mellett az előtte és az utána; a megkoppintott helynél nyílik */
+function osszevet(k, hely) {
+  const kep = (o, nev, h, i) => `<div class="par" data-hely="${i}"><span class="cimke">${h} – ${nev}</span>${k[o][i] ? `<img src="${esc(k[o][i])}" alt="${nev}, ${h.toLowerCase()}">` : '<div class="nincs-kep">Nincs kép</div>'}</div>`;
+  nyisd(`<h2 id="ablak-cim">${datum(k.datum)}</h2><div class="osszevet">${HELYEK.map((h, i) => k.e[i] || k.u[i] ? kep('e', 'Előtte', h, i) + kep('u', 'Utána', h, i) : '').join('')}</div><button type="button" class="gomb fo ragad" id="bezar">Bezárom</button>`, true);
+  const ide = $(`#ablak [data-hely="${hely}"]`);
+  if (ide && hely !== +$('#ablak [data-hely]').dataset.hely) ide.scrollIntoView({ block: 'start' });
   $('#bezar').onclick = () => ablak.close();
 }
 
@@ -689,10 +705,10 @@ function alairLap() {
     const x0 = Math.min(...X) - 6, y0 = Math.min(...Y) - 6, sz = Math.max(...X) + 6 - x0, ma = Math.max(...Y) + 6 - y0;
     /* egy görgetni próbáló húzás keskeny, függőleges vonalat hagy */
     if (sz < alap[0] * .12 && !await kerdes('Ez az aláírása?', 'Csak egy keskeny vonal látszik.', 'Igen, ez az', 'Nem, visszamegyek')) return;
-    const db = v.kez.reduce((s, k) => s + k.e.length + k.u.length, 0);
+    const db = v.kez.reduce((s, k) => s + kepDb(k.e) + kepDb(k.u), 0);
     if (f === '0' && db) {
       if (!await kerdes('Nem kérek képet', `A kartonomban lévő ${db} kép törlődik. Ezt nem lehet visszacsinálni.`, 'Rendben, törlődjenek', 'Mégsem', true)) return;
-      v.kez.forEach(k => { k.e = []; k.u = []; });
+      v.kez.forEach(k => { k.e = nincsKep(); k.u = nincsKep(); });
       v.kez = v.kez.filter(k => k.kesz || !ures(k));
     }
     const regi = v.hozza, webre = f === '1' && w === '1', rekre = f === '1' && o === '1';
@@ -710,11 +726,12 @@ function koszonLap() {
 
 function kezelesLap() {
   const v = vendeg(S.kep.v), k = kezeles(v, S.kep.k), foto = v.hozza && v.hozza.foto;
-  const oldal = (o, nev) => `<div class="par"><h2>${nev}</h2>${k[o].length ? `<div class="kepek">${k[o].map((s, i) => `<button type="button" class="kep" data-o="${o}" data-i="${i}" aria-label="${nev} kép, ${i + 1}. – nagyban"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}
-    ${k[o].length < LEGTOBB_KEP ? `<label class="fotogomb ${k[o].length ? 'van' : ''}"><span class="ikon" aria-hidden="true">📷</span><span>${k[o].length ? 'Még egy kép' : `„${nev}” kép`}</span><input type="file" accept="image/*" capture="environment" data-foto="${o}" aria-label="${nev} kép készítése"></label>` : ''}</div>`;
+  const oldal = (o, nev) => `<div class="par"><h2>${nev} <span class="halk">${kepDb(k[o])} / ${HELYEK.length}</span></h2><div class="helyek">${HELYEK.map((h, i) => k[o][i]
+    ? `<button type="button" class="kep" data-o="${o}" data-i="${i}" aria-label="${nev}, ${h.toLowerCase()}: kész, megnézem nagyban"><img src="${esc(k[o][i])}" alt=""><span class="hely">✓ ${h}</span></button>`
+    : `<label class="fotogomb"><span class="ikon" aria-hidden="true">📷</span><span>${h}</span><input type="file" accept="image/*" capture="environment" data-foto="${o}" data-i="${i}" aria-label="${nev}, ${h.toLowerCase()}: kép készítése"></label>`).join('')}</div></div>`;
   lap.innerHTML = `<div class="cimsor">${visszaGomb(v.nev)}
     <h1>${k.kesz ? 'Kezelés javítása' : 'Kezelés'}</h1><p><b>${esc(v.nev)}</b> · ${datumNap(k.datum)}</p></div>
-    <div class="ketfele kez"><div class="oszlop"><section class="kartya">${foto ? `<div class="parok">${oldal('e', 'Előtte')}${oldal('u', 'Utána')}</div>${k.kesz ? '' : '<p class="halk">Az „Előtte” kép után nyugodtan tedd le a tabletet. A kezelés végén itt folytatod.</p>'}` : '<p><b>✗ Ez a vendég nem kért képet.</b> Ha meggondolta magát, a kartonján a „Válasz módosítása” gombbal megváltoztathatja.</p>'}</section>
+    <div class="ketfele kez"><div class="oszlop"><section class="kartya">${foto ? `<div class="parok">${oldal('e', 'Előtte')}${oldal('u', 'Utána')}</div>${k.kesz ? '' : '<p class="halk">Amelyik kép nem kell, azt hagyd ki. Az „Előtte” képek után nyugodtan tedd le a tabletet, a kezelés végén itt folytatod.</p>'}` : '<p><b>✗ Ez a vendég nem kért képet.</b> Ha meggondolta magát, a kartonján a „Válasz módosítása” gombbal megváltoztathatja.</p>'}</section>
     <section class="kartya"><h2>Lábrajz</h2>${labGomb(k.rajz, 'data-rajzol', 'Lábrajz, jelölés')}
       <button type="button" class="gomb" data-rajzol>${k.rajz.length ? '✏ Tovább rajzolok' : '✏ Megjelölöm a lábrajzon'}</button></section></div>
     <div class="oszlop jobb"><section class="kartya"><h2 id="perc-cim">Mennyi ideig tartott?</h2><div class="csipek" role="group" aria-labelledby="perc-cim">${PERCEK.map(p => `<button type="button" class="csip" data-perc="${p}" aria-pressed="${k.perc === p}">${p} perc</button>`).join('')}</div></section>
@@ -738,10 +755,10 @@ function kezelesLap() {
   $$('[data-foto]').forEach(i => i.onchange = async () => {
     const f = i.files[0]; if (!f) return;
     uzen('Egy pillanat…');
-    folyik.add(k);
+    folyikMeg(k, 1);
     let jo = false;
-    try { k[i.dataset.foto].push(await kicsinyit(f)); jo = true; } catch { /* lent szól */ }
-    folyik.delete(k);
+    try { k[i.dataset.foto][+i.dataset.i] = await kicsinyit(f); jo = true; } catch { /* lent szól */ }
+    folyikMeg(k, -1);
     if (vendeg(v.id) !== v || !v.kez.includes(k)) return;
     const itt = S.kep.n === 'kezeles' && S.kep.k === k.id;
     if (!itt && S.kep.k !== k.id && !k.kesz && ures(k)) v.kez = v.kez.filter(x => x !== k);
@@ -752,11 +769,11 @@ function kezelesLap() {
   });
   $$('.kep').forEach(b => b.onclick = () => {
     const { o, i } = b.dataset;
-    nyisd(`<h2 id="ablak-cim">${o === 'e' ? 'Előtte' : 'Utána'}</h2><img class="egykep" src="${esc(k[o][i])}" alt="${o === 'e' ? 'Előtte' : 'Utána'} kép"><div class="sorban"><button type="button" class="gomb fo" id="bezar">Jó kép, marad</button><button type="button" class="gomb veszely" id="keptorol">🗑 Kép törlése</button></div>`, true);
+    nyisd(`<h2 id="ablak-cim">${o === 'e' ? 'Előtte' : 'Utána'}: ${HELYEK[i].toLowerCase()}</h2><img class="egykep" src="${esc(k[o][i])}" alt="${o === 'e' ? 'Előtte' : 'Utána'}, ${HELYEK[i].toLowerCase()}"><div class="sorban"><button type="button" class="gomb fo" id="bezar">Jó kép, marad</button><button type="button" class="gomb veszely" id="keptorol">🗑 Kép törlése</button></div>`, true);
     $('#bezar').onclick = () => ablak.close();
     $('#keptorol').onclick = async () => {
       if (!await kerdes('Törlöd ezt a képet?', 'Ezt nem lehet visszacsinálni.', 'Törlöm', 'Mégsem', true)) return;
-      k[o].splice(+i, 1); mutat(); uzen('✓ A kép törölve');
+      k[o][i] = null; mutat(); uzen('✓ A kép törölve');
     };
   });
   if ($('#torol')) $('#torol').onclick = async () => {
@@ -769,7 +786,7 @@ function kezelesLap() {
     const [nap, ora] = k.jon, rossz = nap && nap < kulcs(new Date(k.datum)) ? ['#jon-nap', 'Ez a nap korábbi, mint a kezelés. Válassz egy későbbit.'] : nap && !ora ? ['#jon-ora', 'Az óra még hiányzik.'] : ora && !nap ? ['#jon-nap', 'A nap még hiányzik.'] : null;
     if (rossz) { $('#jon-hiba').textContent = rossz[1]; $(rossz[0]).setAttribute('aria-invalid', 'true'); $(rossz[0]).scrollIntoView({ block: 'center' }); $(rossz[0]).focus({ preventScroll: true }); return; }
     if (ures(k)) { uzen(foto ? 'Még üres: készíts képet, jelölj a lábrajzon, válassz időt, vagy írj megjegyzést.' : 'Még üres: jelölj a lábrajzon, válassz időt, vagy írj megjegyzést.'); return; }
-    const hi = [foto && !k.e.length && 'az „Előtte” kép', foto && !k.u.length && 'az „Utána” kép', !k.perc && 'a kezelési idő'].filter(Boolean);
+    const hi = [foto && !kepDb(k.e) && 'az „Előtte” képek', foto && !kepDb(k.u) && 'az „Utána” képek', ...(foto && kepDb(k.e) && kepDb(k.u) ? parNelkul(k) : []), !k.perc && 'a kezelési idő'].filter(Boolean);
     if (!k.kesz && hi.length && !await kerdes('Valami még hiányzik', `Ez maradt ki: ${hi.join(', ')}.`, 'Befejezem így', 'Visszamegyek')) return;
     k.kesz = true; terj({ n: 'vendeg', v: v.id }); uzen('✓ A kezelés a kartonban van');
   };
@@ -840,7 +857,7 @@ $('#elolrol').onclick = async () => {
   const b = S.betu; S = alapadat(); S.betu = b; elozoKep = ''; csere({ n: 'lista' }); uzen('✓ Kezdődhet elölről');
 };
 /* a készülék pontos mérete: ebből tudjuk, mekkora helyre kell tervezni */
-function meret() { $('#meret').textContent = `Minta 5 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
+function meret() { $('#meret').textContent = `Minta 6 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
 addEventListener('resize', meret);
 meret();
 if (!letezik(S.kep)) S.kep = { n: 'lista' };
