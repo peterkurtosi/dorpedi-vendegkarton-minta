@@ -162,6 +162,12 @@ textarea { min-height: 6rem; resize: vertical; }
 .valaszok label { position: relative; display: inline-flex; align-items: center; gap: .6rem; min-height: 3.4rem; min-width: 8rem; padding: .4rem 1.2rem .4rem 1rem; border: 2px solid var(--keret); border-radius: 12px; font-weight: 700; cursor: pointer; }
 .valaszok input { width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--kek); }
 .valaszok label:has(:checked) { border-color: var(--kek); background: var(--kek-halvany); }
+#gyerek { display: grid; gap: 1rem; margin-top: 1rem; }
+#gyerek[hidden] { display: none; }
+.szul { display: flex; flex-wrap: wrap; gap: .6rem; }
+.szul label { flex: 1 1 8rem; min-width: 0; }
+.szul select { width: 100%; min-height: 3.4rem; padding: .4rem .8rem; border: 2px solid var(--keret); border-radius: 12px; background: var(--lap); color: var(--tinta); font: inherit; font-weight: 700; }
+.rejtett { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .papir { position: relative; border: 2px solid var(--keret); border-radius: 14px; background: var(--lap); overflow: hidden; }
 .papir canvas { display: block; width: 100%; height: 13rem; touch-action: none; cursor: crosshair; }
 .papir::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: 3rem; border-bottom: 2px solid var(--kek-vilagos); pointer-events: none; }
@@ -290,6 +296,10 @@ const lap = $('#lap'), ablak = $('#ablak'), belso = $('#ablak-belso');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ekezetNelkul = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const datum = d => new Date(d).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' });
+/** Hány éves a megadott napon? A születési dátum mindig ÉÉÉÉ-HH-NN. */
+const hanyEves = (szul, d = new Date()) => { const [e, h, n] = szul.split('-').map(Number), ho = d.getMonth() + 1; return d.getFullYear() - e - (ho < h || (ho === h && d.getDate() < n) ? 1 : 0); };
+/** A szülő írta alá, de a vendég azóta nagykorú lett: most már neki magának kell nyilatkoznia. */
+const felnottLett = h => !!(h && h.szul) && hanyEves(h.szul) >= 18;
 const datumNap = d => new Date(d).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 const PERCEK = [30, 45, 60, 75, 90, 120];
 /* minden oldalon (előtte, utána) ugyanaz a négy hely; ami üres, az null */
@@ -529,7 +539,7 @@ function lista() {
     const t = S.v.filter(v => q.split(' ').every(s => ekezetNelkul(v.nev).includes(s))).sort((a, b) => uto(b).localeCompare(uto(a)));
     $('#talalat').innerHTML = t.length ? t.map(v => {
       const kesz = v.kez.filter(k => k.kesz);
-      return `<li><button type="button" class="vendegsor" data-id="${v.id}"><span class="ki"><b>${esc(v.nev)}</b><span class="halk">${kesz.length ? `Utoljára: ${datum(ujabbElol(kesz)[0].datum)} · ${kesz.length} kezelés` : 'Még nem volt kezelésen'}${kovetkezo(v) ? `<br>📅 Következő: ${esc(jonSzoveg(kovetkezo(v)))}` : ''}</span></span>${!v.hozza ? '<span class="jel figyelj">✍ Aláírás kell</span>' : v.hozza.levenni || v.hozza.rekLe ? '<span class="jel figyelj">⚠ Képet levenni</span>' : ''}<span aria-hidden="true">▶</span></button></li>`;
+      return `<li><button type="button" class="vendegsor" data-id="${v.id}"><span class="ki"><b>${esc(v.nev)}</b><span class="halk">${kesz.length ? `Utoljára: ${datum(ujabbElol(kesz)[0].datum)} · ${kesz.length} kezelés` : 'Még nem volt kezelésen'}${kovetkezo(v) ? `<br>📅 Következő: ${esc(jonSzoveg(kovetkezo(v)))}` : ''}</span></span>${!v.hozza || felnottLett(v.hozza) ? '<span class="jel figyelj">✍ Aláírás kell</span>' : v.hozza.levenni || v.hozza.rekLe ? '<span class="jel figyelj">⚠ Képet levenni</span>' : ''}<span aria-hidden="true">▶</span></button></li>`;
     }).join('') : `<li class="kartya"><p><b>Nincs ilyen nevű vendég.</b></p><p class="halk">Új vendéget a fenti nagy gombbal vehetsz fel.</p></li>`;
     $$('[data-id]', lap).forEach(b => b.onclick = () => menj({ n: 'vendeg', v: +b.dataset.id }));
   };
@@ -543,9 +553,9 @@ const kepsor = (lista, nev, k) => kepDb(lista)
   ? `<div class="helyek">${lista.map((s, i) => s ? `<button type="button" class="kep" data-k="${k.id}" data-i="${i}" aria-label="${nev}, ${HELYEK[i].toLowerCase()} – nagyban"><img src="${esc(s)}" alt=""><span class="hely">${HELYEK[i]}</span></button>` : '').join('')}</div>`
   : `<div class="nincs-kep">Nincs kép</div>`;
 
-function alairasSvg(h) {
+function alairasSvg(h, kie = 'A vendég aláírása') {
   const w = 300, m = w / h.arany;
-  return `<svg class="alairas" viewBox="0 0 ${w} ${m.toFixed(1)}" role="img" aria-label="A vendég aláírása">${h.vonal.map(v => `<polyline points="${v.map(p => (p[0] * w).toFixed(1) + ',' + (p[1] * m).toFixed(1)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`;
+  return `<svg class="alairas" viewBox="0 0 ${w} ${m.toFixed(1)}" role="img" aria-label="${kie}">${h.vonal.map(v => `<polyline points="${v.map(p => (p[0] * w).toFixed(1) + ',' + (p[1] * m).toFixed(1)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`;
 }
 
 /** Visszavont képengedély: a karton tetején és a listán is szól, amíg Dorina nem nyugtázza. */
@@ -554,10 +564,11 @@ const VISSZAVONT = [
   { mezo: 'rekLe', el: 'rek', hol: 'reklám és oktatás', teendo: 'Ne használd tovább a képét, és ahol kint van, vedd le.', gomb: '✓ Reklámban, oktatáson nincs képe' }
 ];
 function vendegLap() {
-  const v = vendeg(S.kep.v), h = v.hozza, hi = hianyzik(v), nyitott = v.kez.find(k => !k.kesz), kesz = ujabbElol(v.kez.filter(k => k.kesz));
+  const v = vendeg(S.kep.v), h = v.hozza, hi = hianyzik(v), nyitott = v.kez.find(k => !k.kesz), kesz = ujabbElol(v.kez.filter(k => k.kesz)), ujra = felnottLett(h) && !(nyitott && maiE(nyitott.datum));
   lap.innerHTML = `<div class="cimsor">${visszaGomb('Vendégek')}
     <h1>${esc(v.nev)}</h1>
     ${!h ? `<section class="kartya folyamat"><p><b>✍ Előbb a vendég aláírása kell.</b> Utána kezdheted a kezelést.</p><button type="button" class="gomb fo nagy" id="alair">Aláírás</button></section>`
+      : ujra ? `<section class="kartya folyamat"><p><b>✍ Közben elmúlt 18 éves.</b> A szülői nyilatkozat már nem elég, most a vendég maga ír alá. Utána kezdheted a kezelést.</p><button type="button" class="gomb fo nagy" id="alair">Aláírás</button></section>`
       : `<button type="button" class="gomb fo nagy" id="kezd">${nyitott ? `⏳ Folytatom: ${datum(nyitott.datum)}` : '📷 Új kezelés'}</button>`}</div>
     ${VISSZAVONT.filter(x => h && h[x.mezo]).map(x => `<section class="kartya folyamat" data-visszavont="${x.mezo}"><p><b>⚠ Visszavonta az engedélyt: ${x.hol}.</b> ${x.teendo}</p><button type="button" class="gomb" data-levettem="${x.mezo}">${x.gomb}</button></section>`).join('')}
     ${kovetkezo(v) ? `<p class="kartya kovetkezo"><span>📅 Következő időpont: <b>${esc(jonSzoveg(kovetkezo(v)))}</b></span></p>` : ''}
@@ -567,9 +578,10 @@ function vendegLap() {
           <dl class="adatok"><div><dt>Név</dt><dd>${esc(v.nev)}</dd></div><div><dt>Cím</dt><dd>${esc(cim(v)) || '–'}</dd></div><div><dt>E-mail</dt><dd>${esc(v.email) || '–'}</dd></div></dl>
           ${hi.length ? `<p class="jel figyelj">⚠ Hiányzik: ${hi.join(', ')}</p>` : ''}
           <div class="sorban"><button type="button" class="gomb kicsi" id="masol">📋 Másolás a számlához</button><button type="button" class="gomb kicsi" id="javit">✏ Javítás</button></div></section>
-        ${h ? `<section class="kartya"><h2>Hozzájárulás</h2><p>✓ ${h.elso ? `Először aláírta: ${datum(h.elso)}<br>Módosította: ${datum(h.datum)}` : `Aláírta: ${datum(h.datum)}`}</p>${alairasSvg(h)}
+        ${h ? `<section class="kartya"><h2>Hozzájárulás</h2><p>✓ ${h.elso ? `Először aláírta: ${datum(h.elso)}<br>Módosította: ${datum(h.datum)}` : `Aláírta: ${datum(h.datum)}`}</p>${h.szulo ? `<p><b>Szülői beleegyező nyilatkozat</b>${h.szul ? `<br>A vendég született: ${datum(h.szul)}` : ''}<br>Aláírta: <b>${esc(h.szulo)}</b>${h.kepv ? ` (${esc(h.kepv)})` : ''}</p>` : ''}${alairasSvg(h, h.szulo ? 'A szülő vagy gyám aláírása' : undefined)}
+          ${h.fiatal ? `<p>A vendég is aláírta:</p>${alairasSvg(h.fiatal)}` : ''}
           <p>Kép a kartonba: <b>${h.foto ? '✓ igen' : '✗ nem'}</b><br>Kép a weboldalra: <b>${h.web ? '✓ igen' : '✗ nem'}</b><br>Kép reklámhoz, oktatáshoz: <b>${h.foto && h.rek === undefined ? '– még nem kérdezted' : h.rek ? '✓ igen' : '✗ nem'}</b></p>
-          <button type="button" class="gomb kicsi" id="alair">✏ Válasz módosítása</button></section>` : ''}
+          <button type="button" class="gomb kicsi" ${ujra ? 'hidden' : 'id="alair"'}>✏ Válasz módosítása</button></section>` : ''}
       </div>
       <section class="lista" aria-label="Kezelések"><h2>Kezelések</h2>
         ${kesz.map(k => `<article class="kartya"><div class="sorban szet"><h3>${datum(k.datum)}</h3><span class="halk">${k.perc ? k.perc + ' perc' : 'Nincs idő megadva'}</span></div>
@@ -660,37 +672,15 @@ function adatLap() {
   };
 }
 
-function alairLap() {
-  const v = vendeg(S.kep.v), vonal = [];
-  const kerd = (n, s) => `<fieldset class="valasz" id="${n}-k"><legend>${s}</legend><div class="valaszok"><label><input type="radio" name="${n}" value="1">Igen</label><label><input type="radio" name="${n}" value="0">Nem</label></div><p class="hiba" id="${n}-hiba"></p></fieldset>`;
-  lap.innerHTML = `<div class="cimsor">${visszaGomb('Mégsem')}
-    <h1>Hozzájárulás</h1>
-    <p>👉 Add oda a tabletet a vendégnek: <b>${esc(v.nev)}</b></p></div>
-    <div class="ketfele"><div class="oszlop">
-    <section class="kartya nyilatkozat"><p class="jel figyelj" style="justify-self:start">TERVEZET – a végleges szöveget hozzáértő nézi át</p>
-      <h2>Az adataim</h2>
-      <ol><li>A nevemet, címemet, e-mail-címemet, a kezeléseimhez írt megjegyzéseket és a lábrajzokat a rajtuk jelölt elváltozásokkal (például tyúkszem, seb) Dorina a kezeléseim nyilvántartásához és a számlához használja.</li>
-      <li>A nevemet, címemet és e-mail-címemet másnak csak akkor adja át, ha a számlázáshoz vagy jogszabály miatt kell.</li>
-      <li>Bármikor kérhetem, hogy mutassa meg, javítsa ki vagy törölje az adataimat. Amit jogszabály miatt meg kell őrizni, például a számlát, az megmarad.</li>
-      <li>A lenti válaszaimat később bármikor megváltoztathatom.</li></ol>
-      <h2>A kezelés</h2>
-      <ol start="5"><li>A kezelésről felvilágosítást kaptam, és megértettem.</li>
-      <li>Tudomásul veszem, hogy a távozásom után Dorina nem vállal felelősséget.</li></ol></section>
-    <section class="kartya"><p>A kezelést akkor is megkapom, ha nemet mondok.</p>${kerd('foto', 'Készülhet kép a lábamról a kezeléseim előtt és után, a kartonomba?')}
-      ${kerd('web', 'Felkerülhetnek a kartonomban lévő képek név nélkül a Dor Pedi weboldalára?')}
-      ${kerd('rek', 'Felhasználhatja Dorina ezeket a képeket reklámhoz és oktatáshoz, a nevem és más adatom nélkül?')}</section></div>
-    <div class="oszlop jobb">
-    <section class="kartya"><h2>Aláírás</h2><p class="halk">Az aláírás helye: tollal vagy ujjal, a vonal fölött.</p>
-      <div class="papir" id="papir"><canvas id="vaszon" role="img" aria-label="Aláírás helye"></canvas></div><p class="hiba" id="al-hiba" role="alert"></p>
-      <button type="button" class="gomb kicsi vissza" id="ujra">↺ Törlöm, újra aláírom</button></section>
-    <button type="button" class="gomb fo nagy" id="kesz">Aláírtam ✓</button></div></div>`;
-  const web = $('#web-k'), foto = () => $('[name=foto]:checked')?.value, webe = () => $('[name=web]:checked')?.value, rek = $('#rek-k'), reke = () => $('[name=rek]:checked')?.value;
-  web.hidden = rek.hidden = true;
-  $$('[name=foto]').forEach(r => r.onchange = () => { web.hidden = rek.hidden = foto() !== '1'; $('#foto-hiba').textContent = ''; });
-  $$('[name=web]').forEach(r => r.onchange = () => { $('#web-hiba').textContent = ''; });
-  $$('[name=rek]').forEach(r => r.onchange = () => { $('#rek-hiba').textContent = ''; });
-
-  const c = $('#vaszon'), g = c.getContext('2d');
+/* „kell”: csak akkor kérdezzük, ha arra igent mondott; „nyilvanos”: 18 év alattinál nem lehet; „gy”: így szól a kérdés a szülőhöz */
+const KERDESEK = [
+  { m: 'foto', gy: 'Készülhet kép a gyermek lábáról a kezelések előtt és után, a kartonba?', s: 'Készülhet kép a lábamról a kezeléseim előtt és után, a kartonomba?' },
+  { m: 'web', kell: 'foto', nyilvanos: true, s: 'Felkerülhetnek a kartonomban lévő képek név nélkül a Dor Pedi weboldalára?' },
+  { m: 'rek', kell: 'foto', nyilvanos: true, s: 'Felhasználhatja Dorina ezeket a képeket reklámhoz és oktatáshoz, a nevem és más adatom nélkül?' }
+];
+/** Egy aláíró papír (n: '' vagy '2'). A tollal kezdett aláírásnál a tenyér érintése nem számít. */
+function papirLap(n) {
+  const c = $('#vaszon' + n), g = c.getContext('2d'), hiba = $('#al-hiba' + n), keret = $('#papir' + n), vonal = [];
   const huz = v => { g.beginPath(); v.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (v.length === 1) g.lineTo(v[0][0] + .1, v[0][1]); g.stroke(); };
   /* a pontok mindig az első méret szerint tárolódnak: elforgatáskor csak a rajzolás nagyítása (m) változik, a vonal nem romlik */
   let alap = null, m = 1;
@@ -702,19 +692,23 @@ function alairLap() {
     g.setTransform(d * m, 0, 0, d * m, 0, 0); g.lineWidth = 3; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = getComputedStyle(c).color;
     vonal.forEach(huz);
   };
-  if (alairLap.figyelo) alairLap.figyelo.disconnect();
-  alairLap.figyelo = new ResizeObserver(ujrarajz); alairLap.figyelo.observe(c);
-  let mutato = null, toll = false;
+  let mutato = null, toll = false, tollIdo = 0;
   const hol = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / m, (e.clientY - r.top) / m]; };
   c.onpointerdown = e => {
     if (e.button > 0) return;
     /* az első tollvonás kidobja a tenyér addigi nyomát, utána az érintés nem számít */
     if (e.pointerType === 'pen' && !toll) { toll = true; mutato = null; vonal.length = 0; ujrarajz(); }
-    if ((toll && e.pointerType === 'touch') || mutato !== null) return;
+    if (e.pointerType === 'pen') tollIdo = performance.now();
+    if (toll && e.pointerType === 'touch') {
+      if (performance.now() - tollIdo > 2500) hiba.textContent = 'Tollal kezdte. Ha inkább ujjal írna alá, koppintson a „Törlöm, újra aláírom” gombra.';
+      return;
+    }
+    if (mutato !== null) return;
     e.preventDefault(); mutato = e.pointerId; c.setPointerCapture(mutato); vonal.push([hol(e)]); huz(vonal.at(-1));
-    $('#al-hiba').textContent = ''; delete $('#papir').dataset.hiba;
+    hiba.textContent = ''; delete keret.dataset.hiba;
   };
   c.onpointermove = e => {
+    if (e.pointerType === 'pen') tollIdo = performance.now();
     if (e.pointerId !== mutato) return;
     const v = vonal.at(-1), tol = v.length - 1;
     for (const x of e.getCoalescedEvents?.() || []) v.push(hol(x));
@@ -727,31 +721,133 @@ function alairLap() {
     mutato = null;
     if (e.pointerType === 'touch') { vonal.pop(); ujrarajz(); }
   };
-  $('#ujra').onclick = () => { vonal.length = 0; ujrarajz(); };
-  orseg = { piszkos: () => vonal.length > 0 || !!foto(), kerdes: ['Megszakítja az aláírást?', 'A válaszok és az aláírás elvesznek.', 'Igen, megszakítom', 'Nem, folytatom'] };
+  const torol = () => { vonal.length = 0; toll = false; mutato = null; hiba.textContent = ''; delete keret.dataset.hiba; ujrarajz(); };
+  $('#ujra' + n).onclick = torol;
+  const meret = () => {
+    const pontok = vonal.flat(), X = pontok.map(p => p[0]), Y = pontok.map(p => p[1]), x0 = Math.min(...X) - 6, y0 = Math.min(...Y) - 6;
+    return { x0, y0, sz: Math.max(...X) + 6 - x0, ma: Math.max(...Y) + 6 - y0 };
+  };
+  return {
+    c, vonal, ujrarajz, torol,
+    /** Van rajta aláírás? Ha nincs, a papírnál meg is mondja. */
+    async jo(kie) {
+      const hossz = vonal.reduce((o, v) => o + v.reduce((s, p, i) => i ? s + Math.hypot(p[0] - v[i - 1][0], p[1] - v[i - 1][1]) : 0, 0), 0);
+      if (hossz < 80) { hiba.textContent = `${kie} még hiányzik.`; keret.dataset.hiba = '1'; keret.scrollIntoView({ block: 'center' }); return false; }
+      /* egy görgetni próbáló húzás keskeny, függőleges vonalat hagy */
+      return meret().sz >= alap[0] * .12 || !!await kerdes('Ez az aláírása?', 'Csak egy keskeny vonal látszik.', 'Igen, ez az', 'Nem, visszamegyek');
+    },
+    adat() { const { x0, y0, sz, ma } = meret(); return { arany: sz / ma, vonal: vonal.map(l => l.map(p => [+((p[0] - x0) / sz).toFixed(4), +((p[1] - y0) / ma).toFixed(4)])) }; }
+  };
+}
+const HONAPOK = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
+/** A nyilatkozat szövege: más a felnőtt vendégé, és más a szülőé vagy gyámé. */
+const nyilatkozat = (v, gy) => `<p class="jel figyelj" style="justify-self:start">TERVEZET – a végleges szöveget hozzáértő nézi át</p>${gy ? `
+      <h2>Szülői beleegyező nyilatkozat</h2>
+      <p>A gyermek neve: <b>${esc(v.nev)}</b></p>
+      <ol><li>A gyermek szülője vagy gyámja vagyok, és jogom van helyette nyilatkozni.</li>
+      <li>Beleegyezem, hogy Dorina pedikűrkezelést végezzen a gyermeken.</li>
+      <li>A beleegyezésem a későbbi kezelésekre is szól, amíg vissza nem vonom, vagy amíg a gyermek 18 éves nem lesz. Bármikor, indoklás nélkül visszavonhatom.</li></ol>
+      <h2>Az adataink</h2>
+      <ol start="4"><li>A gyermek nevét, címét, e-mail-címét és születési dátumát, az én nevemet, a kezelésekhez írt megjegyzéseket és a lábrajzokat a rajtuk jelölt elváltozásokkal (például tyúkszem, seb) Dorina a kezelések nyilvántartásához, a számlához és a beleegyezés igazolásához használja.</li>
+      <li>A nevünket, a címet és az e-mail-címet másnak csak akkor adja át, ha a számlázáshoz vagy jogszabály miatt kell.</li>
+      <li>Bármikor kérhetem, hogy mutassa meg, javítsa ki vagy törölje ezeket az adatokat. Amit jogszabály miatt meg kell őrizni, például a számlát, az megmarad.</li></ol>
+      <h2>A kezelés</h2>
+      <ol start="7"><li>Elmondták nekünk, hogyan zajlik a kezelés. Kérdezhettünk, és a gyermek is, én is bármikor megállíttathatjuk.</li>
+      <li>Tudom, hogy éles eszközökkel dolgoznak, ezért ritkán előfordulhat kisebb vágás, vérzés, érzékenység vagy fertőzés.</li>
+      <li>Tudom, hogy a pedikűr nem helyettesíti az orvosi ellátást.</li>
+      <li>Amit a gyermek egészségéről elmondok, az a tudomásom szerint igaz. Ha változik, szólok.</li>
+      <li>Megkapjuk az otthoni tanácsokat. Ha fájdalmat, vérzést vagy gyulladást veszünk észre, szólunk Dorinának, és ha kell, orvoshoz fordulunk.</li></ol>` : `
+      <h2>Az adataim</h2>
+      <ol><li>A nevemet, címemet, e-mail-címemet, a kezeléseimhez írt megjegyzéseket és a lábrajzokat a rajtuk jelölt elváltozásokkal (például tyúkszem, seb) Dorina a kezeléseim nyilvántartásához és a számlához használja.</li>
+      <li>A nevemet, címemet és e-mail-címemet másnak csak akkor adja át, ha a számlázáshoz vagy jogszabály miatt kell.</li>
+      <li>Bármikor kérhetem, hogy mutassa meg, javítsa ki vagy törölje az adataimat. Amit jogszabály miatt meg kell őrizni, például a számlát, az megmarad.</li>
+      <li>A lenti válaszaimat később bármikor megváltoztathatom.</li></ol>
+      <h2>A kezelés</h2>
+      <ol start="5"><li>A kezelésről felvilágosítást kaptam, és megértettem.</li>
+      <li>Tudomásul veszem, hogy a távozásom után Dorina nem vállal felelősséget.</li></ol>`}`;
+function alairLap() {
+  const v = vendeg(S.kep.v), regi = v.hozza, volt = regi && regi.szul && !felnottLett(regi) ? regi : null, ev = new Date().getFullYear();
+  const [e0, h0, n0] = volt ? volt.szul.split('-').map(Number) : [];
+  const igenNem = m => `<div class="valaszok"><label><input type="radio" name="${m}" value="1">Igen</label><label><input type="radio" name="${m}" value="0">Nem</label></div><p class="hiba" id="${m}-hiba" role="alert"></p>`;
+  const kerd = k => `<fieldset class="valasz" id="${k.m}-k" ${k.kell ? 'hidden' : ''}><legend></legend>${igenNem(k.m)}</fieldset>`;
+  const val0 = (id, cimke, lista, jo) => `<label><span class="rejtett">${cimke}</span><select id="${id}"><option value="">${cimke}</option>${lista.map(([a, b]) => `<option value="${a}" ${a === jo ? 'selected' : ''}>${b}</option>`).join('')}</select></label>`;
+  const papir = (n, cim, sz) => `<h2 id="al-cim${n}">${cim}</h2><p class="halk" id="al-sz${n}">${sz}</p>
+      <div class="papir" id="papir${n}"><canvas id="vaszon${n}" role="img" aria-label="Aláírás helye"></canvas></div><p class="hiba" id="al-hiba${n}" role="alert"></p>
+      <button type="button" class="gomb kicsi vissza" id="ujra${n}">↺ Törlöm, újra aláírom</button>`;
+  lap.innerHTML = `<div class="cimsor">${visszaGomb('Mégsem')}
+    <h1>Hozzájárulás</h1>
+    <p id="kinek">👉 Add oda a tabletet a vendégnek: <b>${esc(v.nev)}</b></p>
+    <section class="kartya"><fieldset class="valasz"><legend>Elmúlt már 18 éves a vendég, ${esc(v.nev)}?</legend>${igenNem('kor')}</fieldset>
+      <div id="gyerek" hidden>
+        <p><b>A szülő vagy a gyám tölti ki és írja alá.</b> Nagyszülő, testvér vagy más kísérő nem írhat alá helyette.</p>
+        <fieldset class="valasz"><legend>Mikor született a gyermek?</legend><div class="szul">${val0('sz-ev', 'Év', Array.from({ length: 19 }, (_, i) => [ev - i, ev - i]), e0)}${val0('sz-ho', 'Hónap', HONAPOK.map((x, i) => [i + 1, x]), h0)}${val0('sz-nap', 'Nap', Array.from({ length: 31 }, (_, i) => [i + 1, i + 1]), n0)}</div><p class="hiba" id="szul-hiba" role="alert"></p></fieldset>
+        <div class="mezo"><label for="szulo">Az aláíró szülő vagy gyám teljes neve</label><input type="text" id="szulo" value="${esc(volt?.szulo || '')}" autocomplete="off" autocapitalize="words" spellcheck="false"><p class="hiba" id="szulo-hiba" role="alert"></p></div>
+        <fieldset class="valasz"><legend>Kije a gyermeknek?</legend><div class="valaszok"><label><input type="radio" name="kepv" value="szülő" ${volt?.kepv === 'szülő' ? 'checked' : ''}>Szülője</label><label><input type="radio" name="kepv" value="gyám" ${volt?.kepv === 'gyám' ? 'checked' : ''}>Gyámja</label></div><p class="hiba" id="kepv-hiba" role="alert"></p></fieldset>
+      </div></section></div>
+    <div class="ketfele" id="tobbi" hidden><div class="oszlop">
+    <section class="kartya nyilatkozat" id="nyil"></section>
+    <section class="kartya"><p id="kepnelkul"></p>${KERDESEK.map(kerd).join('')}<p class="halk" id="kiskoru" hidden>18 év alatti vendég képe nem kerülhet nyilvánosságra, ezért arról nem kérdezünk.</p></section></div>
+    <div class="oszlop jobb">
+    <section class="kartya">${papir('', '', 'Az aláírás helye: tollal vagy ujjal, a vonal fölött.')}</section>
+    <section class="kartya" id="fiatal-k" hidden>${papir('2', 'A gyermek aláírása', `14 éves kortól ő is aláírja: <b>${esc(v.nev)}</b>`)}</section>
+    <button type="button" class="gomb fo nagy" id="kesz">Aláírtam ✓</button></div></div>`;
+  const val = m => $(`[name=${m}]:checked`)?.value, gyerek = () => val('kor') === '0', szulo = () => $('#szulo').value.replace(/\s+/g, ' ').trim();
+  /** A beírt születési dátum ÉÉÉÉ-HH-NN alakban; üres, ha hiányos vagy nincs ilyen nap (például február 30.). */
+  const szul = () => {
+    const [e, h, n] = ['#sz-ev', '#sz-ho', '#sz-nap'].map(x => +$(x).value), d = new Date(e, h - 1, n);
+    return e && h && n && d.getMonth() === h - 1 && d <= new Date() ? `${e}-${String(h).padStart(2, '0')}-${String(n).padStart(2, '0')}` : '';
+  };
+  const ketten = () => gyerek() && !!szul() && hanyEves(szul()) >= 14 && hanyEves(szul()) < 18;
+  const latszik = k => (!k.kell || val(k.kell) === '1' && latszik(KERDESEK.find(x => x.m === k.kell))) && !(k.nyilvanos && gyerek());
+  const p1 = papirLap(''), p2 = papirLap('2');
+  if (alairLap.figyelo) alairLap.figyelo.disconnect();
+  alairLap.figyelo = new ResizeObserver(() => { p1.ujrarajz(); p2.ujrarajz(); }); alairLap.figyelo.observe(p1.c); alairLap.figyelo.observe(p2.c);
+  const kerdFrissit = () => {
+    KERDESEK.forEach(k => { $(`#${k.m}-k`).hidden = !latszik(k); });
+    $('#kiskoru').hidden = !gyerek() || val('foto') !== '1'; $('#fiatal-k').hidden = !ketten();
+  };
+  KERDESEK.forEach(k => $$(`[name=${k.m}]`).forEach(r => r.onchange = () => { $(`#${k.m}-hiba`).textContent = ''; kerdFrissit(); }));
+  /* más nyilatkozik, mint eddig: a másik válaszai és aláírása nem maradhatnak ott */
+  $$('[name=kor]').forEach(r => r.onchange = () => {
+    const gy = gyerek();
+    $('#kor-hiba').textContent = ''; $('#gyerek').hidden = !gy; $('#tobbi').hidden = false;
+    $('#kinek').innerHTML = gy ? '👉 Add oda a tabletet a szülőnek vagy a gyámnak.' : `👉 Add oda a tabletet a vendégnek: <b>${esc(v.nev)}</b>`;
+    $('#nyil').innerHTML = nyilatkozat(v, gy);
+    KERDESEK.forEach(k => { $(`#${k.m}-k legend`).textContent = gy && k.gy || k.s; $$(`[name=${k.m}]`).forEach(x => { x.checked = false; }); $(`#${k.m}-hiba`).textContent = ''; });
+    $('#kepnelkul').textContent = gy ? 'A gyermek akkor is megkapja a kezelést, ha nemet mondok. A válaszaimat később bármikor megváltoztathatom.' : 'A kezelést akkor is megkapom, ha nemet mondok.';
+    $('#al-cim').textContent = gy ? 'A szülő vagy gyám aláírása' : 'Aláírás';
+    p1.torol(); p2.torol(); kerdFrissit();
+  });
+  ['#sz-ev', '#sz-ho', '#sz-nap'].forEach(x => $(x).onchange = () => { $('#szul-hiba').textContent = ''; kerdFrissit(); });
+  $('#szulo').oninput = () => { $('#szulo-hiba').textContent = ''; };
+  $$('[name=kepv]').forEach(r => r.onchange = () => { $('#kepv-hiba').textContent = ''; });
+  orseg = { piszkos: () => !!val('kor') || p1.vonal.length > 0 || p2.vonal.length > 0, kerdes: ['Megszakítja az aláírást?', 'A válaszok és az aláírás elvesznek.', 'Igen, megszakítom', 'Nem, folytatom'] };
   $('#vissza').onclick = () => kilep({ n: 'vendeg', v: v.id });
   $('#kesz').onclick = async () => {
-    const f = foto(), w = webe(), o = reke();
-    $('#foto-hiba').textContent = f ? '' : 'Itt még kell egy válasz: igen vagy nem.';
-    $('#web-hiba').textContent = f === '1' && !w ? 'Itt még kell egy válasz: igen vagy nem.' : '';
-    $('#rek-hiba').textContent = f === '1' && !o ? 'Itt még kell egy válasz: igen vagy nem.' : '';
-    if (!f) { $('[name=foto]').focus(); return; }
-    if (f === '1' && !w) { $('[name=web]').focus(); return; }
-    if (f === '1' && !o) { $('[name=rek]').focus(); return; }
-    const hossz = vonal.reduce((o, v) => o + v.reduce((s, p, i) => i ? s + Math.hypot(p[0] - v[i - 1][0], p[1] - v[i - 1][1]) : 0, 0), 0);
-    if (hossz < 80) { $('#al-hiba').textContent = 'Az aláírás még hiányzik.'; $('#papir').dataset.hiba = '1'; $('#papir').scrollIntoView({ block: 'center' }); return; }
-    const pontok = vonal.flat(), X = pontok.map(p => p[0]), Y = pontok.map(p => p[1]);
-    const x0 = Math.min(...X) - 6, y0 = Math.min(...Y) - 6, sz = Math.max(...X) + 6 - x0, ma = Math.max(...Y) + 6 - y0;
-    /* egy görgetni próbáló húzás keskeny, függőleges vonalat hagy */
-    if (sz < alap[0] * .12 && !await kerdes('Ez az aláírása?', 'Csak egy keskeny vonal látszik.', 'Igen, ez az', 'Nem, visszamegyek')) return;
+    const gy = gyerek();
+    if (gy) {
+      const d = szul(), baj = (hol, mi, mezo) => { $(hol).textContent = mi; $(mezo).focus(); $(mezo).scrollIntoView({ block: 'center' }); };
+      if (!d) return baj('#szul-hiba', 'Kérem az évet, a hónapot és a napot is.', ['#sz-ev', '#sz-ho', '#sz-nap'].find(x => !$(x).value) || '#sz-nap');
+      if (hanyEves(d) >= 18) return baj('#szul-hiba', 'E szerint már elmúlt 18 éves. Ha így van, a fenti kérdésre „Igen” a válasz, és ő maga ír alá.', '#sz-ev');
+      if (szulo().split(' ').length < 2) return baj('#szulo-hiba', 'Kérem a teljes nevét.', '#szulo');
+      if (!val('kepv')) return baj('#kepv-hiba', 'Itt még kell egy válasz.', '[name=kepv]');
+    }
+    const hiany = KERDESEK.filter(k => latszik(k) && !val(k.m));
+    KERDESEK.forEach(k => { $(`#${k.m}-hiba`).textContent = hiany.includes(k) ? 'Itt még kell egy válasz: igen vagy nem.' : ''; });
+    if (hiany.length) { $(`[name=${hiany[0].m}]`).focus(); return; }
+    /* amit nem kérdeztünk meg, az nem */
+    const igen = m => { const k = KERDESEK.find(x => x.m === m); return latszik(k) && val(m) === '1'; };
+    const ket = ketten();
+    if (!await p1.jo(gy ? 'A szülő vagy gyám aláírása' : 'Az aláírás') || ket && !await p2.jo('A gyermek aláírása')) return;
     const db = v.kez.reduce((s, k) => s + kepDb(k.e) + kepDb(k.u), 0);
-    if (f === '0' && db) {
-      if (!await kerdes('Nem kérek képet', `A kartonomban lévő ${db} kép törlődik. Ezt nem lehet visszacsinálni.`, 'Rendben, törlődjenek', 'Mégsem', true)) return;
+    if (!igen('foto') && db) {
+      if (!await kerdes('Nem kérek képet', `A ${gy ? 'kartonban' : 'kartonomban'} lévő ${db} kép törlődik. Ezt nem lehet visszacsinálni.`, 'Rendben, törlődjenek', 'Mégsem', true)) return;
       v.kez.forEach(k => { k.e = nincsKep(); k.u = nincsKep(); });
       v.kez = v.kez.filter(k => k.kesz || !ures(k));
     }
-    const regi = v.hozza, webre = f === '1' && w === '1', rekre = f === '1' && o === '1';
-    v.hozza = { datum: new Date().toISOString(), elso: regi ? regi.elso || regi.datum : null, levenni: !!regi && (regi.web || !!regi.levenni) && !webre, rekLe: !!regi && (!!regi.rek || !!regi.rekLe) && !rekre, foto: f === '1', web: webre, rek: rekre, arany: sz / ma, vonal: vonal.map(l => l.map(p => [+((p[0] - x0) / sz).toFixed(4), +((p[1] - y0) / ma).toFixed(4)])) };
+    v.hozza = { datum: new Date().toISOString(), elso: regi ? regi.elso || regi.datum : null, ...Object.fromEntries(KERDESEK.map(k => [k.m, igen(k.m)])),
+      ...Object.fromEntries(VISSZAVONT.map(x => [x.mezo, !!regi && (!!regi[x.el] || !!regi[x.mezo]) && !igen(x.el)])),
+      ...(gy && { szulo: szulo(), kepv: val('kepv'), szul: szul() }), ...(ket && { fiatal: p2.adat() }), ...p1.adat() };
     csere({ n: 'koszon', v: v.id });
   };
 }
@@ -779,6 +875,7 @@ function kezelesLap() {
       <div class="idopont"><div class="mezo"><label for="jon-nap">Nap</label><input type="date" id="jon-nap" value="${esc(k.jon[0])}" min="${kulcs(new Date(k.datum))}" aria-describedby="jon-hiba"></div>
       <div class="mezo"><label for="jon-ora">Óra</label><input type="time" id="jon-ora" value="${esc(k.jon[1])}" step="900" aria-describedby="jon-hiba"></div></div>
       <p class="hiba" id="jon-hiba" role="alert"></p>
+      <p class="halk">Ebben a mintában ez csak a kartonra kerül. A kész alkalmazásból a naptáradba is be tudod majd írni.</p>
       <p class="halk">Ha most nem beszéltetek meg újat, hagyd üresen. A mintában ez csak a kartonra kerül, a naptáradba még nem.</p>
       <button type="button" class="gomb kicsi vissza" id="jon-torol">✗ Nincs új időpont</button></section>
     <button type="button" class="gomb fo nagy" id="kesz">${k.kesz ? 'Rendben ✓' : 'Kész, befejeztem ✓'}</button>
@@ -947,7 +1044,7 @@ $('#elolrol').onclick = async () => {
   const b = S.betu; S = alapadat(); S.betu = b; elozoKep = ''; csere({ n: 'lista' }); uzen('✓ Kezdődhet elölről');
 };
 /* a készülék pontos mérete: ebből tudjuk, mekkora helyre kell tervezni */
-function meret() { $('#meret').textContent = `Minta 7 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
+function meret() { $('#meret').textContent = `Minta 8 · Képernyő: ${innerWidth} × ${innerHeight} (teljes: ${screen.width} × ${screen.height}, nagyítás: ${String(Math.round(devicePixelRatio * 100) / 100).replace('.', ',')})`; }
 addEventListener('resize', meret);
 meret();
 if (!letezik(S.kep)) S.kep = { n: 'lista' };
